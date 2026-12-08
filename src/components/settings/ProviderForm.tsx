@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { generateText } from "ai";
 import { Sparkles } from "lucide-react";
 import { toast } from "sonner";
-import type { KeyStorage, ProviderProfile } from "../../types/chat";
-import { fetchModels } from "../../lib/ai/models";
+import type { KeyStorage, ProviderProfile, ProviderProtocol } from "../../types/chat";
+import { createLanguageModel } from "../../lib/ai/provider";
 import { validateApiUrl } from "../../lib/ai/url";
+import { providerErrorStatus } from "../../lib/ai/errors";
 import { requestHostPermission } from "../../lib/permissions";
 import { getSecretForProfile, saveSecret } from "../../lib/storage/secrets";
 import { upsertProfile } from "../../lib/storage/profiles";
@@ -15,17 +17,27 @@ import { SelectField } from "../ui/select-field";
 import { Spinner } from "../ui/spinner";
 
 const PRESETS = [
-  { id: "openai", name: "OpenAI", baseUrl: "https://api.openai.com/v1", model: "gpt-4.1-mini" },
-  { id: "deepseek", name: "DeepSeek", baseUrl: "https://api.deepseek.com/v1", model: "deepseek-chat" },
-  { id: "kimi", name: "Kimi", baseUrl: "https://api.moonshot.cn/v1", model: "moonshot-v1-8k" },
   {
-    id: "qwen",
-    name: "Qwen",
-    baseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1",
-    model: "qwen-plus",
+    id: "openai",
+    name: "OpenAI",
+    protocol: "openai",
+    baseUrl: "https://api.openai.com/v1",
+    model: "gpt-4.1-mini",
   },
-  { id: "ollama", name: "Ollama", baseUrl: "http://localhost:11434/v1", model: "llama3.2" },
-  { id: "lmstudio", name: "LM Studio", baseUrl: "http://localhost:1234/v1", model: "local-model" },
+  {
+    id: "anthropic",
+    name: "Anthropic",
+    protocol: "anthropic",
+    baseUrl: "https://api.anthropic.com/v1",
+    model: "claude-sonnet-4-5",
+  },
+  {
+    id: "google",
+    name: "Gemini",
+    protocol: "google",
+    baseUrl: "https://generativelanguage.googleapis.com/v1beta",
+    model: "gemini-2.5-flash",
+  },
 ] as const;
 
 type ProviderFormProps = {
@@ -65,6 +77,7 @@ export function ProviderForm({ profile, onSaved, onCancel, onDelete }: ProviderF
   const { t } = useTranslation();
   const isEditing = Boolean(profile);
   const [name, setName] = useState(profile?.name ?? "");
+  const [protocol, setProtocol] = useState<ProviderProtocol>(profile?.protocol ?? "openai");
   const [baseUrl, setBaseUrl] = useState(profile?.baseUrl ?? "");
   const [apiKey, setApiKey] = useState("");
   const [model, setModel] = useState(profile?.model ?? "");
@@ -79,7 +92,6 @@ export function ProviderForm({ profile, onSaved, onCancel, onDelete }: ProviderF
   );
   const [keyStorage, setKeyStorage] = useState<KeyStorage>(profile?.keyStorage ?? "local");
   const [hasExistingKey, setHasExistingKey] = useState(false);
-  const [models, setModels] = useState<string[]>([]);
   const [error, setError] = useState("");
   const [testing, setTesting] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -103,6 +115,7 @@ export function ProviderForm({ profile, onSaved, onCancel, onDelete }: ProviderF
 
   const quickFill = (preset: (typeof PRESETS)[number]) => {
     setName(preset.name);
+    setProtocol(preset.protocol);
     setBaseUrl(preset.baseUrl);
     if (!model) setModel(preset.model);
     setError("");
@@ -129,6 +142,7 @@ export function ProviderForm({ profile, onSaved, onCancel, onDelete }: ProviderF
     return {
       id: profile?.id ?? createId(),
       name: name.trim(),
+      protocol,
       baseUrl: baseUrl.trim().replace(/\/+$/, ""),
       model: model.trim(),
       customHeaders: headers,
@@ -201,18 +215,26 @@ export function ProviderForm({ profile, onSaved, onCancel, onDelete }: ProviderF
       const next = buildProfile(parsed.headers, parsed.temp, parsed.tokens);
       const existingKey = profile ? await getSecretForProfile(profile) : null;
       const key = apiKey.trim() || existingKey || "";
-      const result = await fetchModels(next, key);
-      setModels(result);
-      if (!model && result[0]) setModel(result[0]);
-      toast.success(t("settings.testSuccess", { count: result.length }));
-    } catch (cause) {
-      const status = (cause as { status?: number }).status;
-      if (status === 404 || status === 405) {
-        toast.warning(t("settings.testUnsupported"));
+      const result = await generateText({
+        model: createLanguageModel(next, key),
+        prompt: "Reply with exactly: OK",
+        maxOutputTokens: 8,
+        maxRetries: 0,
+        abortSignal: AbortSignal.timeout(30_000),
+      });
+      if (!result.text.trim()) {
+        toast.warning(t("errors.noContent"));
       } else {
-        const message = cause instanceof Error ? cause.message : t("errors.requestFailed");
-        toast.error(t("settings.testFailed", { message }));
+        toast.success(t("settings.testSuccess"));
       }
+    } catch (cause) {
+      const status = providerErrorStatus(cause);
+      const message = cause instanceof Error ? cause.message : t("errors.requestFailed");
+      toast.error(
+        t("settings.testFailed", {
+          message: status && !message.includes(String(status)) ? `${status}: ${message}` : message,
+        }),
+      );
     } finally {
       setTesting(false);
     }
@@ -259,19 +281,32 @@ export function ProviderForm({ profile, onSaved, onCancel, onDelete }: ProviderF
           />
         </div>
         <div className="space-y-1.5">
+          <Label htmlFor="provider-protocol">{t("settings.protocol")}</Label>
+          <SelectField
+            id="provider-protocol"
+            value={protocol}
+            onChange={(event) => {
+              const nextProtocol = event.target.value as ProviderProtocol;
+              setProtocol(nextProtocol);
+              if (!baseUrl) {
+                const preset = PRESETS.find((item) => item.protocol === nextProtocol);
+                if (preset) setBaseUrl(preset.baseUrl);
+              }
+            }}
+          >
+            <option value="openai">OpenAI Responses</option>
+            <option value="anthropic">Anthropic Messages</option>
+            <option value="google">Gemini</option>
+          </SelectField>
+        </div>
+        <div className="space-y-1.5">
           <Label htmlFor="provider-model">{t("settings.model")}</Label>
           <Input
             id="provider-model"
             value={model}
             onChange={(event) => setModel(event.target.value)}
             placeholder={t("settings.modelPlaceholder")}
-            list="provider-model-options"
           />
-          <datalist id="provider-model-options">
-            {models.map((item) => (
-              <option key={item} value={item} />
-            ))}
-          </datalist>
         </div>
         <div className="space-y-1.5 sm:col-span-2">
           <Label htmlFor="provider-base-url">{t("settings.baseUrl")}</Label>

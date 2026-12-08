@@ -6,7 +6,11 @@ import { deleteSecret } from "./secrets";
 export async function getProfiles(): Promise<ProviderProfile[]> {
   const stored = await chrome.storage.local.get(STORAGE_KEYS.profiles);
   const value = stored[STORAGE_KEYS.profiles];
-  return Array.isArray(value) ? (value as ProviderProfile[]) : [];
+  if (!Array.isArray(value)) return [];
+  return (value as ProviderProfile[]).map((profile) => ({
+    ...profile,
+    protocol: profile.protocol ?? "openai",
+  }));
 }
 
 export async function saveProfiles(profiles: ProviderProfile[]): Promise<void> {

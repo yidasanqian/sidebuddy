@@ -1,10 +1,12 @@
 export type Language = "zh-CN" | "en";
 export type Theme = "system" | "light" | "dark";
 export type KeyStorage = "local" | "session";
+export type ProviderProtocol = "openai" | "anthropic" | "google";
 
 export type ProviderProfile = {
   id: string;
   name: string;
+  protocol: ProviderProtocol;
   baseUrl: string;
   model: string;
   customHeaders?: Record<string, string>;
@@ -53,6 +55,7 @@ export type ChatMessage = {
   reasoning?: string;
   status: "streaming" | "complete" | "stopped" | "error";
   error?: string;
+  errorStatus?: number;
   createdAt: number;
   context?: MessageContextMeta;
   usage?: {
@@ -101,9 +104,4 @@ export type StreamEvent =
   | { type: "usage"; promptTokens?: number; completionTokens?: number }
   | { type: "done"; finishReason?: string }
   | { type: "error"; message: string; status?: number };
-
-export type ChatRequestMessage = {
-  role: "system" | "user" | "assistant";
-  content: string;
-};
 

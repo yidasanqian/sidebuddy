@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ChatMessage, PageContext } from "../../src/types/chat";
 import {
-  buildRequestMessages,
+  buildPrompt,
   resolvePrompt,
   selectionPrompt,
   trimMessages,
@@ -44,13 +44,15 @@ const history: ChatMessage[] = [
 
 describe("buildRequestMessages", () => {
   it("adds system, history, page and selection blocks", () => {
-    const messages = buildRequestMessages({
+    const prompt = buildPrompt({
       history,
       userText: "What is this?",
       pageContext: page,
       selection: "selected",
     });
-    expect(messages[0]?.role).toBe("system");
+    const messages = prompt.messages;
+    expect(prompt.system).toContain("SideBuddy");
+    expect(messages[0]?.role).toBe("user");
     expect(messages.some((message) => message.content === "failed")).toBe(false);
     const last = messages.at(-1);
     expect(last?.content).toContain("What is this?");
@@ -71,17 +73,19 @@ describe("resolvePrompt", () => {
 });
 
 describe("trimMessages", () => {
-  it("keeps system and newest messages within the budget", () => {
+  it("keeps newest messages within the budget", () => {
     const messages = [
-      { role: "system" as const, content: "system" },
       { role: "user" as const, content: "old".repeat(100) },
       { role: "assistant" as const, content: "answer" },
       { role: "user" as const, content: "newest" },
     ];
     const result = trimMessages(messages, 40);
-    expect(result[0]?.content).toBe("system");
     expect(result.at(-1)?.content).toBe("newest");
-    expect(result.some((message) => message.content.startsWith("old"))).toBe(false);
+    expect(
+      result.some(
+        (message) => typeof message.content === "string" && message.content.startsWith("old"),
+      ),
+    ).toBe(false);
   });
 });
 

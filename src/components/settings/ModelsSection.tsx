@@ -98,6 +98,9 @@ export function ModelsSection() {
                     <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-500 dark:bg-slate-800 dark:text-slate-400">
                       {profile.model}
                     </span>
+                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] uppercase text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                      {profile.protocol}
+                    </span>
                     <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-500 dark:bg-slate-800 dark:text-slate-400">
                       {profile.keyStorage === "session"
                         ? t("settings.keyStorageSession")

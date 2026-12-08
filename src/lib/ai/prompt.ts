@@ -1,10 +1,10 @@
 import type {
   ChatMessage,
-  ChatRequestMessage,
   Language,
   PageContext,
   SelectionAction,
 } from "../../types/chat";
+import type { ModelMessage } from "ai";
 import { MAX_REQUEST_CHARS } from "../constants";
 
 export const SYSTEM_PROMPT = [
@@ -41,17 +41,16 @@ export function buildRequestMessages(options: {
   pageContext?: PageContext | null;
   selection?: string;
   maxChars?: number;
-}): ChatRequestMessage[] {
+}): ModelMessage[] {
   const { history, userText, pageContext, selection, maxChars = MAX_REQUEST_CHARS } = options;
   const blocks = contextBlocks(pageContext, selection);
   const userContent = blocks ? `${userText}\n\n${blocks}` : userText;
 
-  const messages: ChatRequestMessage[] = [
-    { role: "system", content: SYSTEM_PROMPT },
+  const messages: ModelMessage[] = [
     ...history
       .filter((message) => message.status !== "error" && message.status !== "streaming")
-      .map((message) => ({
-        role: message.role,
+      .map((message): ModelMessage => ({
+        role: message.role as "user" | "assistant",
         content: message.content,
       })),
     { role: "user", content: userContent },
@@ -60,15 +59,30 @@ export function buildRequestMessages(options: {
   return trimMessages(messages, maxChars);
 }
 
+export function buildPrompt(options: {
+  history: ChatMessage[];
+  userText: string;
+  pageContext?: PageContext | null;
+  selection?: string;
+  maxChars?: number;
+}): { system: string; messages: ModelMessage[] } {
+  return {
+    system: SYSTEM_PROMPT,
+    messages: buildRequestMessages(options),
+  };
+}
+
 export function trimMessages(
-  messages: ChatRequestMessage[],
+  messages: ModelMessage[],
   maxChars: number,
-): ChatRequestMessage[] {
-  const systemMessages = messages.filter((message) => message.role === "system");
-  const conversation = messages.filter((message) => message.role !== "system");
-  const baseLength = systemMessages.reduce((total, message) => total + message.content.length, 0);
-  const kept: ChatRequestMessage[] = [];
-  let total = baseLength;
+): ModelMessage[] {
+  const conversation = messages.filter(
+    (message): message is ModelMessage & { role: "user" | "assistant"; content: string } =>
+      (message.role === "user" || message.role === "assistant") &&
+      typeof message.content === "string",
+  );
+  const kept: ModelMessage[] = [];
+  let total = 0;
 
   for (let index = conversation.length - 1; index >= 0; index -= 1) {
     const message = conversation[index];
@@ -84,14 +98,14 @@ export function trimMessages(
 
     if (kept.length === 0) {
       kept.unshift({
-        ...message,
+        role: message.role,
         content: `${message.content.slice(0, remaining)}\n\n[context truncated]`,
-      });
+      } as ModelMessage);
     }
     break;
   }
 
-  return [...systemMessages, ...kept];
+  return kept;
 }
 
 export function resolvePrompt(

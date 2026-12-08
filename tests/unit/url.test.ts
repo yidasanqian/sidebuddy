@@ -1,35 +1,28 @@
 import { describe, expect, it } from "vitest";
-import { normalizeBaseUrl } from "../../src/lib/ai/url";
+import { normalizeProviderBaseUrl, validateApiUrl } from "../../src/lib/ai/url";
 
-describe("normalizeBaseUrl", () => {
-  it("appends the chat completions path", () => {
-    const result = normalizeBaseUrl("https://api.openai.com/v1/");
-    expect(result.chatUrl).toBe("https://api.openai.com/v1/chat/completions");
-    expect(result.modelsUrl).toBe("https://api.openai.com/v1/models");
-    expect(result.originPattern).toBe("https://api.openai.com/*");
-  });
-
-  it("accepts a complete chat completions endpoint", () => {
-    const result = normalizeBaseUrl("https://gateway.example.com/v1/chat/completions");
-    expect(result.chatUrl).toBe("https://gateway.example.com/v1/chat/completions");
-    expect(result.modelsUrl).toBe("https://gateway.example.com/v1/models");
+describe("provider URLs", () => {
+  it("normalizes trailing slashes without changing the provider path", () => {
+    expect(normalizeProviderBaseUrl("https://api.openai.com/v1/")).toBe(
+      "https://api.openai.com/v1",
+    );
+    expect(normalizeProviderBaseUrl("https://api.anthropic.com/v1")).toBe(
+      "https://api.anthropic.com/v1",
+    );
   });
 
   it("allows local http endpoints", () => {
-    expect(normalizeBaseUrl("http://127.0.0.1:11434/v1").chatUrl).toBe(
-      "http://127.0.0.1:11434/v1/chat/completions",
-    );
-    expect(normalizeBaseUrl("http://localhost:1234/v1").modelsUrl).toBe(
-      "http://localhost:1234/v1/models",
+    expect(normalizeProviderBaseUrl("http://127.0.0.1:11434/v1")).toBe(
+      "http://127.0.0.1:11434/v1",
     );
   });
 
   it("rejects remote plain http", () => {
-    expect(() => normalizeBaseUrl("http://api.example.com/v1")).toThrow(/HTTPS/);
+    expect(() => validateApiUrl("http://api.example.com/v1")).toThrow(/HTTPS/);
   });
 
   it("rejects credentials in the URL", () => {
-    expect(() => normalizeBaseUrl("https://user:pass@api.example.com/v1")).toThrow(/credentials/);
+    expect(() => validateApiUrl("https://user:pass@api.example.com/v1")).toThrow(/credentials/);
   });
 });
 
