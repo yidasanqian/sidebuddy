@@ -1,11 +1,14 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "../../src/styles/globals.css";
-import { Scaffold } from "../../src/app/Scaffold";
+import { AppProviders } from "../../src/app/AppProviders";
+import { SettingsApp } from "../../src/app/SettingsApp";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <Scaffold label="Settings" />
+    <AppProviders>
+      <SettingsApp />
+    </AppProviders>
   </StrictMode>,
 );
 

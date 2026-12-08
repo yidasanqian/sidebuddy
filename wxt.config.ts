@@ -20,6 +20,9 @@ export default defineConfig({
     action: {
       default_title: "__MSG_actionTitle__",
     },
+    options_ui: {
+      open_in_tab: true,
+    },
     commands: {
       "open-sidebar": {
         suggested_key: {
