@@ -1,0 +1,109 @@
+export type Language = "zh-CN" | "en";
+export type Theme = "system" | "light" | "dark";
+export type KeyStorage = "local" | "session";
+
+export type ProviderProfile = {
+  id: string;
+  name: string;
+  baseUrl: string;
+  model: string;
+  customHeaders?: Record<string, string>;
+  temperature?: number;
+  maxTokens?: number;
+  keyStorage: KeyStorage;
+  createdAt: number;
+  updatedAt: number;
+};
+
+export type AppSettings = {
+  language: Language;
+  theme: Theme;
+  floatingBallEnabled: boolean;
+  selectionToolbarEnabled: boolean;
+  maxPageChars: number;
+  activeProfileId: string | null;
+};
+
+export type PageContext = {
+  title: string;
+  url: string;
+  siteName?: string;
+  lang?: string;
+  markdown: string;
+  selection?: string;
+  truncated: boolean;
+  capturedAt: number;
+};
+
+export type MessageContextMeta = {
+  title?: string;
+  url?: string;
+  truncated?: boolean;
+  pageIncluded: boolean;
+  selectionLength?: number;
+};
+
+export type ChatRole = "user" | "assistant";
+
+export type ChatMessage = {
+  id: string;
+  conversationId: string;
+  role: ChatRole;
+  content: string;
+  reasoning?: string;
+  status: "streaming" | "complete" | "stopped" | "error";
+  error?: string;
+  createdAt: number;
+  context?: MessageContextMeta;
+  usage?: {
+    promptTokens?: number;
+    completionTokens?: number;
+  };
+};
+
+export type Conversation = {
+  id: string;
+  title: string;
+  profileId: string | null;
+  model: string | null;
+  pageContextEnabled: boolean;
+  createdAt: number;
+  updatedAt: number;
+};
+
+export type PromptTemplate = {
+  id: string;
+  name: string;
+  description?: string;
+  template: string;
+  builtin?: boolean;
+};
+
+export type SelectionAction = "ask" | "translate" | "summarize" | "rewrite" | "explain";
+
+export type PendingAction = {
+  id: string;
+  tabId: number;
+  windowId: number;
+  kind: "page" | "selection";
+  action: SelectionAction;
+  selection?: string;
+  page: {
+    title: string;
+    url: string;
+  };
+  createdAt: number;
+};
+
+export type StreamEvent =
+  | { type: "text"; delta: string }
+  | { type: "reasoning"; delta: string }
+  | { type: "usage"; promptTokens?: number; completionTokens?: number }
+  | { type: "done"; finishReason?: string }
+  | { type: "error"; message: string; status?: number };
+
+export type ChatRequestMessage = {
+  role: "system" | "user" | "assistant";
+  content: string;
+};
+

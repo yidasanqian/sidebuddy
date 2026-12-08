@@ -4,6 +4,8 @@
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "skipLibCheck": true,
+    "jsx": "react-jsx",
+    "lib": ["ESNext", "DOM", "DOM.Iterable", "DOM.AsyncIterable"],
     "baseUrl": ".",
     "paths": {
       "@/*": ["src/*"]
@@ -16,6 +18,7 @@
     "src/**/*.tsx",
     "tests/**/*.ts",
     "tests/**/*.tsx",
+    ".wxt/**/*.d.ts",
     "vitest.config.ts",
     "playwright.config.ts",
     "wxt.config.ts"
