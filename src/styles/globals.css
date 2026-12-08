@@ -1,24 +1,7 @@
 @import "tailwindcss";
+@import "./theme.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
-
-@theme {
-  --font-sans:
-    "Segoe UI", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
-  --font-mono:
-    "Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
-  --color-buddy-50: #eefbf3;
-  --color-buddy-100: #d6f5e2;
-  --color-buddy-200: #b0eac9;
-  --color-buddy-300: #7bd8a8;
-  --color-buddy-400: #45bf82;
-  --color-buddy-500: #22a566;
-  --color-buddy-600: #168552;
-  --color-buddy-700: #146a44;
-  --color-buddy-800: #145438;
-  --color-buddy-900: #124530;
-  --color-buddy-950: #07271a;
-}
 
 :root {
   color-scheme: light;
@@ -48,6 +31,126 @@ body {
 ::selection {
   background: var(--color-buddy-200);
   color: var(--color-buddy-950);
+}
+
+.markdown p {
+  margin: 0.45rem 0;
+}
+
+.markdown p:first-child {
+  margin-top: 0;
+}
+
+.markdown p:last-child {
+  margin-bottom: 0;
+}
+
+.markdown h1,
+.markdown h2,
+.markdown h3,
+.markdown h4 {
+  margin: 1rem 0 0.4rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.markdown h1 {
+  font-size: 1.15rem;
+}
+
+.markdown h2 {
+  font-size: 1.05rem;
+}
+
+.markdown h3,
+.markdown h4 {
+  font-size: 0.95rem;
+}
+
+.markdown ul,
+.markdown ol {
+  margin: 0.5rem 0;
+  padding-left: 1.25rem;
+}
+
+.markdown ul {
+  list-style: disc;
+}
+
+.markdown ol {
+  list-style: decimal;
+}
+
+.markdown li {
+  margin: 0.2rem 0;
+}
+
+.markdown blockquote {
+  margin: 0.6rem 0;
+  border-left: 3px solid var(--color-buddy-300);
+  padding-left: 0.75rem;
+  color: color-mix(in srgb, currentColor 72%, transparent);
+}
+
+.markdown code:not(pre code) {
+  border-radius: 0.35rem;
+  background: color-mix(in srgb, currentColor 9%, transparent);
+  padding: 0.1rem 0.3rem;
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+}
+
+.markdown table {
+  margin: 0.75rem 0;
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+}
+
+.markdown th,
+.markdown td {
+  border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+  padding: 0.35rem 0.5rem;
+  text-align: left;
+}
+
+.markdown th {
+  background: color-mix(in srgb, currentColor 6%, transparent);
+  font-weight: 600;
+}
+
+.hljs-comment,
+.hljs-quote {
+  color: #8b949e;
+}
+
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-literal {
+  color: #ff7b72;
+}
+
+.hljs-string,
+.hljs-attr,
+.hljs-template-variable {
+  color: #a5d6ff;
+}
+
+.hljs-number,
+.hljs-symbol,
+.hljs-bullet {
+  color: #79c0ff;
+}
+
+.hljs-title,
+.hljs-section,
+.hljs-function {
+  color: #d2a8ff;
+}
+
+.hljs-built_in,
+.hljs-type {
+  color: #ffa657;
 }
 
 /* Keep native scrollbars quiet inside the narrow side panel. */

@@ -1,0 +1,18 @@
+@theme {
+  --font-sans:
+    "Segoe UI", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
+  --font-mono:
+    "Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --color-buddy-50: #eefbf3;
+  --color-buddy-100: #d6f5e2;
+  --color-buddy-200: #b0eac9;
+  --color-buddy-300: #7bd8a8;
+  --color-buddy-400: #45bf82;
+  --color-buddy-500: #22a566;
+  --color-buddy-600: #168552;
+  --color-buddy-700: #146a44;
+  --color-buddy-800: #145438;
+  --color-buddy-900: #124530;
+  --color-buddy-950: #07271a;
+}
+

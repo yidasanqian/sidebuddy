@@ -1,11 +1,14 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "../../src/styles/globals.css";
-import { Scaffold } from "../../src/app/Scaffold";
+import { AppProviders } from "../../src/app/AppProviders";
+import { ChatApp } from "../../src/app/ChatApp";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <Scaffold label="Side panel" />
+    <AppProviders>
+      <ChatApp surface="sidepanel" />
+    </AppProviders>
   </StrictMode>,
 );
 
