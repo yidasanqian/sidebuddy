@@ -1,0 +1,11 @@
+{
+  "extName": {
+    "message": "SideBuddy — 自带密钥的边栏 AI 助手"
+  },
+  "extDescription": {
+    "message": "在 Edge 边栏中读取当前网页和选中文本，使用你自己的 OpenAI 兼容 API Key 对话。"
+  },
+  "actionTitle": {
+    "message": "打开 SideBuddy"
+  }
+}

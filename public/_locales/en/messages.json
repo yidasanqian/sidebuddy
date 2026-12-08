@@ -1,0 +1,12 @@
+{
+  "extName": {
+    "message": "SideBuddy — BYOK AI Sidebar"
+  },
+  "extDescription": {
+    "message": "Chat with the current page and selected text in the Edge sidebar using your own OpenAI-compatible API key."
+  },
+  "actionTitle": {
+    "message": "Open SideBuddy"
+  }
+}
+
