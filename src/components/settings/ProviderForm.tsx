@@ -42,6 +42,8 @@ const PRESETS = [
   },
 ] as const;
 
+const CONNECTION_TEST_MAX_TOKENS = 512;
+
 type ProviderFormProps = {
   profile?: ProviderProfile | null;
   onSaved: (profile: ProviderProfile) => void;
@@ -299,11 +301,11 @@ export function ProviderForm({ profile, onSaved, onCancel, onDelete }: ProviderF
       const result = await generateText({
         model: createLanguageModel(next, key),
         prompt: "Reply with exactly: OK",
-        maxOutputTokens: 8,
+        maxOutputTokens: CONNECTION_TEST_MAX_TOKENS,
         maxRetries: 0,
         abortSignal: AbortSignal.timeout(30_000),
       });
-      if (!result.text.trim()) {
+      if (!result.text.trim() && !result.finalStep.reasoningText?.trim()) {
         toast.warning(t("errors.noContent"));
       } else {
         toast.success(t("settings.testSuccess"));
