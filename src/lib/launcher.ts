@@ -16,8 +16,8 @@ export type LauncherRect = LauncherPosition & {
 };
 
 export const DEFAULT_LAUNCHER_GEOMETRY: LauncherGeometry = {
-  width: 44,
-  height: 64,
+  width: 40,
+  height: 48,
   margin: 8,
 };
 

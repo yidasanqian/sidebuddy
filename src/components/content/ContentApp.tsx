@@ -5,7 +5,6 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { Grip } from "lucide-react";
 import i18n from "../../lib/i18n";
 import { STORAGE_KEYS } from "../../lib/constants";
 import {
@@ -18,7 +17,7 @@ import {
   type LauncherPosition,
 } from "../../lib/launcher";
 import { getSettings } from "../../lib/storage/settings";
-import { BrandMark } from "../ui/brand-mark";
+import { BrandGlyph, BrandMark } from "../ui/brand-mark";
 import type { AppSettings, SelectionAction } from "../../types/chat";
 
 type Position = { left: number; top: number };
@@ -200,12 +199,6 @@ function DockLauncher({ onOpen }: { onOpen: () => void }) {
     dragPosition ??
     launcherRect(position, window.innerWidth, window.innerHeight);
   const docked = dragPosition === null;
-  const visibleSide = docked
-    ? position.side
-    : sideForClientX(
-        rect.left + DEFAULT_LAUNCHER_GEOMETRY.width / 2,
-        window.innerWidth,
-      );
   let edgeStyle: { left?: number; right?: number };
   if (dragPosition) {
     edgeStyle = { left: rect.left };
@@ -214,14 +207,6 @@ function DockLauncher({ onOpen }: { onOpen: () => void }) {
   } else {
     edgeStyle = { right: 0 };
   }
-  let borderRadius: string | number = 16;
-  if (docked) {
-    borderRadius =
-      visibleSide === "right" ? "18px 0 0 18px" : "0 18px 18px 0";
-  }
-  const borderLeftWidth = docked && visibleSide === "left" ? 0 : 1;
-  const borderRightWidth = docked && visibleSide === "right" ? 0 : 1;
-
   return (
     <button
       data-sidebuddy-launcher
@@ -229,7 +214,7 @@ function DockLauncher({ onOpen }: { onOpen: () => void }) {
       type="button"
       title={t("openSidebar")}
       aria-label={t("openSidebar")}
-      className="fixed z-[2147483646] grid touch-none select-none place-items-center overflow-hidden border border-white/60 bg-buddy-600 p-0 shadow-lg shadow-buddy-950/25 transition-colors hover:bg-buddy-700 active:translate-y-px"
+      className="fixed z-[2147483646] grid touch-none select-none place-items-center bg-transparent p-0 transition-transform hover:scale-105 active:scale-95"
       style={{
         position: "fixed",
         ...edgeStyle,
@@ -239,9 +224,6 @@ function DockLauncher({ onOpen }: { onOpen: () => void }) {
         placeItems: "center",
         width: DEFAULT_LAUNCHER_GEOMETRY.width,
         height: DEFAULT_LAUNCHER_GEOMETRY.height,
-        borderRadius,
-        borderLeftWidth,
-        borderRightWidth,
         cursor: dragPosition ? "grabbing" : "grab",
       }}
       onPointerDown={onPointerDown}
@@ -252,8 +234,7 @@ function DockLauncher({ onOpen }: { onOpen: () => void }) {
         setDragPosition(null);
       }}
     >
-      <Grip className="absolute left-1/2 top-1 size-3 -translate-x-1/2 opacity-60" />
-      <BrandMark className="size-10" />
+      <BrandGlyph className="size-9 drop-shadow-[0_1px_4px_rgba(15,23,42,0.35)]" />
     </button>
   );
 }
