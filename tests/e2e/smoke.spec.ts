@@ -222,12 +222,12 @@ test("loads the extension pages and content UI", async () => {
         currentWindow: true,
       });
       if (!tab?.id) return null;
-      const path = "sidepanel.html";
+      const path = `sidepanel.html?tabId=${tab.id}`;
       await chrome.sidePanel.setOptions({ tabId: tab.id, path, enabled: true });
       return chrome.sidePanel.getOptions({ tabId: tab.id });
     });
     expect(sidePanelOptions?.enabled).toBe(true);
-    expect(sidePanelOptions?.path).toBe("sidepanel.html");
+    expect(sidePanelOptions?.path).toMatch(/^sidepanel\.html\?tabId=\d+$/);
 
     await page.bringToFront();
     const floatingTabId = await options.evaluate(async () => {

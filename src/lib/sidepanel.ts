@@ -2,10 +2,9 @@ import type { AppSettings } from "../types/chat";
 import { getSettings } from "./storage/settings";
 
 export const SIDEPANEL_PAGE = "sidepanel.html";
-const preparedTabIds = new Set<number>();
 
-export function sidePanelPathForTab(): string {
-  return SIDEPANEL_PAGE;
+export function sidePanelPathForTab(tabId: number): string {
+  return `${SIDEPANEL_PAGE}?tabId=${tabId}`;
 }
 
 export function parseSidePanelTabId(search: string): number | null {
@@ -64,7 +63,6 @@ export async function configureSidePanelMode(
   closeGlobalPanel = false,
 ): Promise<boolean> {
   const settings = await getSettings();
-  preparedTabIds.clear();
 
   if (!supportsProgrammaticSidePanelOpen()) {
     await chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
@@ -96,13 +94,11 @@ export async function prepareSidePanelForTab(
 ): Promise<void> {
   if (!supportsProgrammaticSidePanelOpen()) return;
   if (followTab) {
-    if (preparedTabIds.has(tabId)) return;
     await chrome.sidePanel.setOptions({
       tabId,
-      path: sidePanelPathForTab(),
+      path: sidePanelPathForTab(tabId),
       enabled: true,
     });
-    preparedTabIds.add(tabId);
   } else {
     await chrome.sidePanel.setOptions({
       path: SIDEPANEL_PAGE,

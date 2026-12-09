@@ -319,7 +319,6 @@ async function openWithPending(
 
   let consumerId: string | null = null;
   try {
-    await chrome.tabs.update(tab.id, { active: true });
     const settings = await getSettings();
     consumerId = sidePanelConsumerIdForTab(
       tab.id,
