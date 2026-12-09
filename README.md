@@ -1,128 +1,136 @@
 # SideBuddy
 
-> 自带密钥的 Edge 边栏 AI 助手。读取当前网页、划词提问、保留本地会话，用你自己的 OpenAI、Anthropic 或 Gemini Key。
+**English** | [简体中文](README.zh-CN.md)
 
-SideBuddy 是一个 Manifest V3 浏览器扩展。它参考了 Monica 一类边栏助手的交互方式，但采用独立实现，不包含 Monica 的代码、图片或品牌资产。
+> A bring-your-own-key AI sidebar for Microsoft Edge and Google Chrome. Read the current page, ask about selected text, keep conversations local, and use your own OpenAI, Anthropic, or Gemini key.
 
-![SideBuddy 边栏](docs/screenshots/sidepanel.png)
+SideBuddy is an independent Manifest V3 browser extension.
 
-## 功能
+![SideBuddy sidebar](docs/screenshots/sidepanel.png)
 
-- **Edge 边栏聊天**：点击扩展图标直接打开 `chrome.sidePanel`，支持流式输出、停止、重试和 Markdown 代码块。
-- **三种原生协议**：基于 Vercel AI SDK 7 的 `streamText`，统一接入 OpenAI Responses、Anthropic Messages 和 Gemini。
-- **BYOK**：API Key 只保存在本机扩展存储；可选择“仅本次会话”，Edge 重启后自动清除。
-- **当前页上下文**：按会话开启“读取此页”，使用 Readability + Turndown 提取正文；默认关闭，发送时才读取。
-- **划词工具**：选中网页文字后可提问、翻译、总结、改写或解释；动作只预填输入框，不会自动扣费。
-- **浮动球**：网页右下角可拖动的 SideBuddy 入口，可在设置中关闭。
-- **本地历史**：IndexedDB 保存会话和消息，支持搜索、重命名、删除和清空。
-- **提示词库**：内置总结、翻译、改写、解释、行动项提取等提示词，可添加自定义模板。
-- **全页聊天**：把同一套聊天界面打开为独立标签页，并与边栏共享历史。
-- **无遥测**：没有账号、没有开发者服务器、没有分析统计、没有远程代码。
+## Features
 
-## 安装
+- **Sidebar chat in Edge and Chrome**: Click the extension icon to open `chrome.sidePanel`, with streaming output, stop, retry, and Markdown code blocks.
+- **Three native protocols**: Use Vercel AI SDK 7 `streamText` to connect to OpenAI Responses, Anthropic Messages, and Gemini.
+- **BYOK**: API keys stay in local extension storage. With "This session only", keys are cleared when the browser restarts.
+- **Current-page context**: Enable "Read this page" per conversation. Readability and Turndown extract the main content only when you send a message; the option is off by default.
+- **Selection tools**: Ask, translate, summarize, rewrite, or explain selected text. Actions only prefill the input and never send automatically.
+- **Floating launcher**: Open SideBuddy from a draggable button in the bottom-right corner of a page; it can be disabled in settings.
+- **Local history**: Store conversations and messages in IndexedDB, with search, rename, delete, and clear.
+- **Prompt library**: Use built-in prompts for summaries, translation, rewriting, explanations, and action items, or add custom templates.
+- **Full-page chat**: Open the same chat interface in a standalone tab and share history with the sidebar.
+- **No telemetry**: No account, developer server, analytics, or remote code.
 
-### 从源码加载（当前方式）
+## Installation
+
+### Load from source (current method)
 
 ```powershell
 pnpm install
 pnpm build
 ```
 
-1. 打开 `edge://extensions`
-2. 开启右上角“开发人员模式”
-3. 点击“加载解压缩的扩展”，选择 `.output/chrome-mv3`
-4. 将 SideBuddy 固定到工具栏；点击图标即可打开边栏
+#### Microsoft Edge
 
-> Edge 自己的“边栏”按钮和扩展边栏不是同一个入口。SideBuddy 使用扩展图标、快捷键 `Ctrl+Shift+Y`、右键菜单或网页浮动球打开。
+1. Open `edge://extensions`.
+2. Turn on **Developer mode** in the upper-right corner.
+3. Click **Load unpacked** and select `.output/chrome-mv3`.
+4. Pin SideBuddy to the toolbar; click its icon to open the sidebar.
 
-## 配置模型
+> Edge's built-in "Sidebar" button and extension side panels are different entry points. Open SideBuddy from the extension icon, the `Ctrl+Shift+Y` shortcut, the context menu, or the floating page button.
 
-打开设置页，点击“添加供应商”，选择协议并填写：
+#### Google Chrome
 
-| 协议 | Base URL 示例 | 模型示例 |
+1. Open `chrome://extensions`.
+2. Turn on **Developer mode** in the upper-right corner.
+3. Click **Load unpacked** and select `.output/chrome-mv3`.
+4. Pin SideBuddy to the toolbar; click its icon to open the sidebar.
+
+> Requires Chromium 114+. Use Edge/Chrome 116+ to open the side panel from the context menu, keyboard shortcut, and floating page button; older versions fall back to a full-page chat tab.
+
+## Configure a model
+
+Open the settings page, click **Add provider**, then choose a protocol and enter:
+
+| Protocol | Example Base URL | Example model |
 |---|---|---|
 | OpenAI Responses | `https://api.openai.com/v1` | `gpt-4.1-mini` |
 | Anthropic Messages | `https://api.anthropic.com/v1` | `claude-sonnet-4-5` |
 | Gemini | `https://generativelanguage.googleapis.com/v1beta` | `gemini-2.5-flash` |
 
-自定义 Base URL 也可以使用，但代理必须实现对应协议，而不是 OpenAI Chat Completions 兼容协议。保存时浏览器会请求该 API 域名的访问权限。
+Custom Base URLs are supported, but the proxy must implement the selected native protocol, not the OpenAI Chat Completions compatibility protocol. When you save a provider, the browser requests access to that API origin.
 
-“测试连接”会发送一个很小的真实请求，可能产生极少量费用；自动化测试全部使用本地 mock，不使用真实 Key。
+**Test connection** sends a small real request and may incur a minimal charge. Automated tests use local mocks only and never real keys.
 
-## 使用
+## Usage
 
-- `Enter` 发送，`Shift+Enter` 换行；中文输入法组合态不会误发送。
-- 点击输入框左侧地球图标开启“读取此页”；只有发送消息时才会提取页面正文。
-- 选中网页文字后使用浮动工具栏；动作会把提示词填入边栏，需手动发送。
-- 点击边栏右上角历史按钮管理会话；点击设置按钮打开模型和通用设置。
-- 边栏右上角最大化按钮打开全页聊天；全页聊天会使用打开它时的网页作为页面上下文。
+- Press `Enter` to send and `Shift+Enter` for a new line. IME composition does not send by mistake.
+- Click the globe icon next to the input to enable **Read this page**. Page content is extracted only when you send a message.
+- Select text on a page to use the floating toolbar. Actions prefill the sidebar prompt and wait for you to send it.
+- Use the history button in the sidebar header to manage conversations. Use the settings button to configure providers and general options.
+- Use the maximize button in the sidebar header to open full-page chat, which uses the page that opened it as context.
 
-## 隐私
+## Privacy
 
-- API Key 以明文保存在 `chrome.storage.local`，或仅在 `chrome.storage.session` 中保存。
-- 页面正文和选中文本只在你发送消息时发送到你配置的模型接口。
-- 会话历史保存在本地 IndexedDB，不上传到任何开发者服务器。
-- 扩展不加载远程脚本、不使用 CDN、不注入分析 SDK。
+- API keys are stored in plain text in `chrome.storage.local`, or only in `chrome.storage.session`.
+- Page content and selected text are sent only to the model endpoint you configure, and only when you send a message.
+- Conversation history stays in local IndexedDB and is never uploaded to a developer server.
+- The extension loads no remote scripts, uses no CDN, and injects no analytics SDK.
 
-完整说明见 [docs/privacy.md](docs/privacy.md)。
+See [docs/privacy.md](docs/privacy.md) for details.
 
-## 开发
+## Development
 
 ```powershell
 pnpm install
-pnpm dev        # WXT 开发模式
+pnpm dev        # WXT development mode
 pnpm typecheck
 pnpm lint
-pnpm test       # Vitest 单元/集成测试
-pnpm test:e2e   # Playwright + 本机 Edge
+pnpm test       # Vitest unit and integration tests
+pnpm test:e2e   # Playwright + local Edge
 pnpm build
 pnpm zip
 ```
 
-技术栈：WXT 0.21.5、React 19、TypeScript、Tailwind CSS 4、Zustand、IndexedDB（`idb`）、Vercel AI SDK 7、Radix UI。
+Stack: WXT 0.21.5, React 19, TypeScript, Tailwind CSS 4, Zustand, IndexedDB (`idb`), Vercel AI SDK 7, and Radix UI.
 
-核心结构：
+Core structure:
 
 ```text
 entrypoints/
-  background.ts       # sidePanel、右键菜单、命令、待处理动作
-  content/index.tsx   # 浮动球、划词工具栏、页面正文提取
-  sidepanel/          # Edge 边栏
-  chat/               # 全页聊天
-  options/            # 设置页
+  background.ts       # side panel, context menus, commands, pending actions
+  content/index.tsx   # floating launcher, selection toolbar, page extraction
+  sidepanel/          # sidebar UI
+  chat/               # full-page chat
+  options/            # settings page
 src/
-  lib/ai/             # AI SDK provider 工厂、streamText 适配、prompt
-  lib/storage/        # chrome.storage、IndexedDB、密钥和待处理动作
-  stores/             # 设置与聊天状态
-  components/         # 聊天、设置、内容脚本 UI
+  lib/ai/             # AI SDK provider factory, streamText adapter, prompts
+  lib/storage/        # chrome.storage, IndexedDB, keys, and pending actions
+  stores/             # settings and chat state
+  components/         # chat, settings, and content-script UI
 ```
 
-## 测试
+## Testing
 
-- 单元测试覆盖 URL、prompt、截断、会话仓储、provider 工厂和 AI SDK 流事件映射。
-- Playwright 测试会启动本机 Edge、加载 unpacked 扩展，验证边栏、设置页、内容脚本、正文提取和 OpenAI Responses mock 流式回包。
-- 测试中的密钥固定为 `sk-test-*`，不会调用真实模型。
+- Unit tests cover URLs, prompts, truncation, conversation repositories, the provider factory, and AI SDK stream event mapping.
+- Playwright tests launch local Edge, load the unpacked extension, and verify the sidebar, settings page, content script, page extraction, and mocked OpenAI Responses streaming.
+- Test keys use the `sk-test-*` prefix and never call real models.
 
-## 已知限制
+## Known limitations
 
-- Edge 在切换标签页后可能不会自动恢复侧栏（Chromium known issue）；重新点击扩展图标或快捷键即可。
-- `edge://`、扩展商店、PDF 阅读器等受限页面无法被内容脚本读取。
-- v1 不支持 PDF/YouTube 解析、联网搜索、图片生成、语音、云同步、附件和页面自动操作。
-- 没有工具栏 popup；边栏是唯一主入口。
-- 没有账号系统，因此不提供跨设备同步。
+- Chromium browsers may not restore the sidebar automatically after switching tabs (a known Chromium issue). Click the extension icon or use the shortcut again.
+- Content scripts cannot read restricted pages such as `edge://`, `chrome://`, extension stores, or the PDF viewer.
+- v1 does not support PDF or YouTube parsing, web search, image generation, voice, cloud sync, attachments, or automatic page actions.
+- There is no toolbar popup; the sidebar is the primary entry point.
+- There is no account system, so conversations do not sync across devices.
 
 ## Roadmap
 
-1. 更完整的写作工具和自定义提示词管理。
-2. PDF/YouTube 内容提取。
-3. 会话导入/导出与可选的端到端加密。
-4. 更细的页面上下文预算和 token 估算。
-
-## English summary
-
-SideBuddy is a BYOK AI sidebar for Microsoft Edge. It uses Vercel AI SDK 7 to talk to OpenAI Responses, Anthropic Messages and Gemini with one streaming API. Page context is opt-in, selection actions never auto-send, and API keys and conversations stay in the browser. No account, telemetry, developer server or remote code.
+1. More complete writing tools and custom prompt management.
+2. PDF and YouTube content extraction.
+3. Conversation import/export and optional end-to-end encryption.
+4. More precise page-context budgets and token estimation.
 
 ## License
 
 MIT. See [LICENSE](LICENSE).
-
