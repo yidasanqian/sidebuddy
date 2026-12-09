@@ -19,7 +19,7 @@ SideBuddy is an independent Manifest V3 browser extension.
 - **BYOK**: API keys stay in local extension storage. With "This session only", keys are cleared when the browser restarts.
 - **Current-page context**: Enable "Read this page" per conversation. Readability and Turndown extract the main content only when you send a message; the option is off by default.
 - **Selection tools**: Ask, translate, summarize, rewrite, or explain selected text. Actions only prefill the input and never send automatically.
-- **Floating launcher**: Open or close SideBuddy from a draggable page button that snaps to the left/right edge and follows layout changes; it can be disabled in settings.
+- **Edge-docked launcher**: Open or close SideBuddy from a side tab that stays flush with the page edge by default. Drag it to change its height or switch sides; it snaps back to an edge when released. It can be disabled in settings.
 - **Local history**: Store conversations and messages in IndexedDB, with search, rename, delete, and clear.
 - **Prompt library**: Use built-in prompts for summaries, translation, rewriting, explanations, and action items, or add custom templates.
 - **Full-page chat window**: Open the same chat interface in a resizable standalone window; SideBuddy remembers its last width and height and shares history with the sidebar.
@@ -41,7 +41,7 @@ pnpm build
 3. Click **Load unpacked** and select `.output/chrome-mv3`.
 4. Pin SideBuddy to the toolbar; click its icon to open the sidebar.
 
-> Edge's built-in "Sidebar" button and extension side panels are different entry points. Open SideBuddy from the extension icon, the `Ctrl+Shift+Y` shortcut, the context menu, or the floating page button.
+> Edge's built-in "Sidebar" button and extension side panels are different entry points. Open SideBuddy from the extension icon, the `Ctrl+Shift+Y` shortcut, the context menu, or the edge-docked page launcher.
 
 #### Google Chrome
 
@@ -50,7 +50,7 @@ pnpm build
 3. Click **Load unpacked** and select `.output/chrome-mv3`.
 4. Pin SideBuddy to the toolbar; click its icon to open the sidebar.
 
-> Requires Chromium 114+. Use Edge/Chrome 116+ to open the side panel from the context menu, keyboard shortcut, and floating page button; older versions fall back to a full-page chat tab.
+> Requires Chromium 142+ for programmatic side-panel open, close, and open/closed events.
 
 ## Configure a model
 
@@ -75,7 +75,7 @@ Custom Base URLs are supported, but the proxy must implement the selected protoc
 
 - Press `Enter` to send and `Shift+Enter` for a new line. IME composition does not send by mistake.
 - Click the globe icon next to the input to enable **Read this page**. Page content is extracted only when you send a message.
-- Select text on a page to use the floating toolbar. Actions prefill the sidebar prompt and wait for you to send it.
+- Select text on a page to use the selection toolbar. Actions prefill the sidebar prompt and wait for you to send it.
 - Use the history button in the sidebar header to manage conversations. Use the settings button to configure providers and general options.
 - Use the maximize button in the sidebar header to open full-page chat in a separate window. It uses the page that opened it as context and restores the last window size.
 - In **Settings → General**, keep **Sidebar per tab** enabled for independent sidebar sessions. Turning it off reloads the extension and restores one sidebar shared by all tabs.
@@ -109,7 +109,7 @@ Core structure:
 ```text
 entrypoints/
   background.ts       # side panel, context menus, commands, pending actions
-  content/index.tsx   # floating launcher, selection toolbar, page extraction
+  content/index.tsx   # edge-docked launcher, selection toolbar, page extraction
   sidepanel/          # sidebar UI
   chat/               # full-page chat
   options/            # settings page
@@ -128,7 +128,7 @@ src/
 
 ## Known limitations
 
-- Per-tab sidebar sessions require Edge/Chrome 116+. On Chromium 114–115 the extension keeps the legacy single-sidebar behavior.
+- Side-panel open, close, and open/closed events require Chromium 142+.
 - Content scripts cannot read restricted pages such as `edge://`, `chrome://`, extension stores, or the PDF viewer.
 - v1 does not support PDF or YouTube parsing, web search, image generation, voice, cloud sync, attachments, or automatic page actions.
 - There is no toolbar popup; the sidebar is the primary entry point.

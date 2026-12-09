@@ -19,7 +19,7 @@ SideBuddy is a browser extension that provides a bring-your-own-key AI sidebar. 
 | API key | `chrome.storage.local`, or `chrome.storage.session` when “This session only” is selected | Authenticate to the provider chosen by the user |
 | Conversation history and messages | IndexedDB in the extension origin | Local chat history |
 | Per-tab sidebar session (current conversation, draft, selection, page-context toggle) | `chrome.storage.local` | Restore the sidebar when returning to a tab; cleared on browser startup or “Clear all local data” |
-| Floating-ball position | `chrome.storage.local` | Restore the user's chosen position |
+| Side tab position | `chrome.storage.local` | Restore the user's chosen side and height |
 | Full-page chat window width and height | `chrome.storage.local` | Reopen the chat window at the last size |
 | Pending selection/page action | `chrome.storage.session` | Prefill the matching sidebar or chat tab after a user action |
 
@@ -36,7 +36,7 @@ The provider's own privacy policy and retention practices apply. The user is res
 - **`sidePanel`**: opens the SideBuddy sidebar.
 - **`storage`**: stores settings, API keys and pending actions locally.
 - **`contextMenus`**: adds right-click actions for pages and selected text.
-- **Content script access to websites**: used only to show the floating entry point, selection toolbar and extract page content when requested.
+- **Content script access to websites**: used only to show the edge-docked side tab, selection toolbar and extract page content when requested.
 - **Optional host permissions for API endpoints**: requested when the user saves or tests a provider, so requests can be sent to that provider.
 
 ## Data retention and deletion

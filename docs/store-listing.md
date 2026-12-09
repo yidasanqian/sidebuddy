@@ -18,7 +18,7 @@ SideBuddy puts a focused AI assistant in the Microsoft Edge sidebar.
 - Read the current page only when you turn on page context.
 - Select text to ask, translate, summarize, rewrite or explain.
 - Keep conversations in local browser storage.
-- Use a draggable floating entry point or `Ctrl+Shift+Y`.
+- Use the edge-docked side tab or `Ctrl+Shift+Y`.
 - Open the same chat in a full-page tab when you need more room.
 
 SideBuddy has no account, no developer server, no telemetry and no remote code. API keys and conversations remain in the browser.
@@ -40,7 +40,7 @@ Provide a bring-your-own-key AI chat assistant in the Microsoft Edge sidebar, wi
 - **sidePanel**: display the assistant in the Edge sidebar.
 - **storage**: save provider profiles, local preferences, API keys and pending actions.
 - **contextMenus**: provide right-click actions for pages and selected text.
-- **Host access / content scripts**: show the floating entry and selection toolbar, and extract page content only after a user action.
+- **Host access / content scripts**: show the edge-docked side tab and selection toolbar, and extract page content only after a user action.
 - **Optional API host access**: connect to the model endpoint configured by the user.
 
 ## Data usage disclosure

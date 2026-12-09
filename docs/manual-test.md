@@ -61,12 +61,13 @@ Run after `pnpm build` and load `.output/chrome-mv3` in `edge://extensions`.
 - [ ] Select 1–4,000 characters; the floating selection toolbar appears above the selection.
 - [ ] Click “Translate”; the sidebar opens with the prompt prefilled but no request sent.
 - [ ] Press Enter manually and confirm the request runs.
-- [ ] Drag the floating ball; position survives a reload.
-- [ ] Drag the floating ball near the left or right edge; it snaps to that edge.
-- [ ] Open the sidebar from the floating ball; click the same ball again to close it.
-- [ ] Manually close the sidebar; the docked floating ball returns to the page edge.
-- [ ] Open and close the sidebar repeatedly; the floating ball remains attached to the same side.
-- [ ] Disable the floating ball in settings; it disappears without a page reload.
+- [ ] On first load the side tab is flush against the right edge, with no gap and no isolated floating button.
+- [ ] Drag the side tab vertically; it stays attached while dragging and the chosen height survives a reload.
+- [ ] Drag the side tab to the left half; it snaps flush to the left edge. Drag it back to the right; it snaps flush to the right edge.
+- [ ] Open the sidebar from the side tab; click the same tab again to close it.
+- [ ] Manually close the sidebar; the side tab returns to the page edge.
+- [ ] Open and close the sidebar repeatedly; the side tab remains attached to the same side.
+- [ ] Disable the side tab in settings; it disappears without a page reload.
 
 ## History and full page
 
