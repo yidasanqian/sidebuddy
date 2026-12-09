@@ -51,11 +51,15 @@ test("loads the extension pages and content UI", async () => {
     }));
     await expect
       .poll(async () => (await floatingButton.boundingBox())?.x ?? -1)
-      .toBe(originalViewport.width - 44 - 18);
+      .toBe(originalViewport.width - 44);
+    await expect(floatingButton).toHaveAttribute("data-dock-side", "right");
+    const defaultBox = await floatingButton.boundingBox();
+    expect(defaultBox?.width).toBe(44);
+    expect(defaultBox?.height).toBe(64);
     await page.setViewportSize({ width: 900, height: originalViewport.height });
     await expect
       .poll(async () => (await floatingButton.boundingBox())?.x ?? -1)
-      .toBe(900 - 44 - 18);
+      .toBe(900 - 44);
     await page.setViewportSize(originalViewport);
     await page.evaluate(() => {
       const target = document.querySelector("p");
@@ -87,6 +91,33 @@ test("loads the extension pages and content UI", async () => {
       }),
     );
     await page.screenshot({ path: "test-results/content.png", fullPage: true });
+
+    const sideTabBox = await floatingButton.boundingBox();
+    if (!sideTabBox) throw new Error("Side tab has no bounding box");
+    await page.mouse.move(
+      sideTabBox.x + sideTabBox.width / 2,
+      sideTabBox.y + sideTabBox.height / 2,
+    );
+    await page.mouse.down();
+    await page.mouse.move(220, sideTabBox.y + 20, { steps: 8 });
+    await page.mouse.up();
+    await expect
+      .poll(async () => (await floatingButton.boundingBox())?.x ?? -1)
+      .toBe(0);
+    await expect(floatingButton).toHaveAttribute("data-dock-side", "left");
+    const leftBox = await floatingButton.boundingBox();
+    await page.reload();
+    await expect(page.locator("sidebuddy-ui")).toHaveCount(1, {
+      timeout: 15_000,
+    });
+    await expect
+      .poll(async () => (await floatingButton.boundingBox())?.x ?? -1)
+      .toBe(0);
+    await expect(floatingButton).toHaveAttribute("data-dock-side", "left");
+    const reloadedLeftBox = await floatingButton.boundingBox();
+    expect(
+      Math.abs((reloadedLeftBox?.y ?? -1) - (leftBox?.y ?? -2)),
+    ).toBeLessThanOrEqual(2);
 
     const extracted = await sidepanel.evaluate(async () => {
       const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
