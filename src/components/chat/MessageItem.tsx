@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { AlertCircle, Check, Copy, RotateCcw, TextSelect } from "lucide-react";
+import { AlertCircle, Cat, Check, Copy, RotateCcw, TextSelect } from "lucide-react";
 import type { ChatMessage } from "../../types/chat";
 import { formatChatError } from "../../lib/ai/format-error";
 import { cn } from "../../lib/utils";
@@ -66,7 +66,7 @@ export function MessageItem({
   return (
     <div className="flex gap-2.5">
       <div className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg bg-buddy-100 text-[11px] font-bold text-buddy-700 dark:bg-buddy-950 dark:text-buddy-200">
-        S
+        <Cat className="size-4" />
       </div>
       <div className="min-w-0 flex-1">
         {message.reasoning ? (

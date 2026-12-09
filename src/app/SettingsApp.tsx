@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Cpu, MessageSquareText, ShieldCheck, SlidersHorizontal } from "lucide-react";
 import { useSettingsStore } from "../stores/settings";
+import { BrandMark } from "../components/ui/brand-mark";
 import { Spinner } from "../components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { ModelsSection } from "../components/settings/ModelsSection";
@@ -32,9 +33,7 @@ export function SettingsApp() {
       >
         <aside className="md:w-56 md:shrink-0">
           <div className="mb-6 flex items-center gap-3">
-            <div className="grid size-10 place-items-center rounded-2xl bg-buddy-600 text-lg font-bold text-white">
-              S
-            </div>
+            <BrandMark className="size-10 shrink-0" />
             <div>
               <p className="text-sm font-semibold">{t("appName")}</p>
               <p className="text-[11px] text-slate-400">{t("tagline")}</p>

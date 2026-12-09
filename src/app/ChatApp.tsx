@@ -13,6 +13,7 @@ import { clearPendingAction, takePendingAction } from "../lib/storage/pending";
 import { openSettingsPage } from "../lib/open-settings";
 import { useChatStore } from "../stores/chat";
 import { useSettingsStore } from "../stores/settings";
+import { BrandMark } from "../components/ui/brand-mark";
 import { Button } from "../components/ui/button";
 import { Spinner } from "../components/ui/spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../components/ui/tooltip";
@@ -139,9 +140,7 @@ export function ChatApp({
     <div className="flex h-dvh flex-col overflow-hidden bg-white text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       <header className="shrink-0 border-b border-slate-200 bg-white/90 backdrop-blur dark:border-slate-800 dark:bg-slate-950/90">
         <div className="mx-auto flex w-full max-w-4xl items-center gap-2 px-3 py-2.5">
-          <div className="grid size-8 shrink-0 place-items-center rounded-xl bg-buddy-600 text-xs font-bold text-white">
-            S
-          </div>
+          <BrandMark className="size-8 shrink-0" />
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold">{title}</p>
             <p className="truncate text-[11px] text-slate-400">{t("tagline")}</p>

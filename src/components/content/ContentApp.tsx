@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { Grip } from "lucide-react";
 import i18n from "../../lib/i18n";
 import { getSettings } from "../../lib/storage/settings";
+import { BrandMark } from "../ui/brand-mark";
 import type { AppSettings, SelectionAction } from "../../types/chat";
 
 const BALL_SIZE = 44;
@@ -147,7 +148,7 @@ function FloatingBuddy({ onOpen }: { onOpen: () => void }) {
       type="button"
       title={t("openSidebar")}
       aria-label={t("openSidebar")}
-      className="fixed z-[2147483646] grid touch-none select-none place-items-center rounded-full border border-white/60 bg-buddy-600 text-sm font-bold text-white shadow-lg shadow-buddy-950/20 transition hover:scale-105 hover:bg-buddy-700 active:scale-95"
+      className="fixed z-[2147483646] grid touch-none select-none place-items-center overflow-hidden rounded-full border border-white/60 bg-buddy-600 p-0 shadow-lg shadow-buddy-950/20 transition hover:scale-105 hover:bg-buddy-700 active:scale-95"
       style={{
         position: "fixed",
         left: position.left,
@@ -168,7 +169,7 @@ function FloatingBuddy({ onOpen }: { onOpen: () => void }) {
       }}
     >
       <Grip className="absolute right-0.5 top-0.5 size-2.5 opacity-50" />
-      S
+      <BrandMark className="size-11" />
     </button>
   );
 }
