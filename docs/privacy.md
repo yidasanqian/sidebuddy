@@ -18,8 +18,10 @@ SideBuddy is a browser extension that provides a bring-your-own-key AI sidebar. 
 | Provider settings (name, protocol, Base URL, model, headers) | `chrome.storage.local` | Recreate model requests |
 | API key | `chrome.storage.local`, or `chrome.storage.session` when “This session only” is selected | Authenticate to the provider chosen by the user |
 | Conversation history and messages | IndexedDB in the extension origin | Local chat history |
+| Per-tab sidebar session (current conversation, draft, selection, page-context toggle) | `chrome.storage.local` | Restore the sidebar when returning to a tab; cleared on browser startup or “Clear all local data” |
 | Floating-ball position | `chrome.storage.local` | Restore the user's chosen position |
-| Pending selection/page action | `chrome.storage.session` | Prefill the sidebar after a user action |
+| Full-page chat window width and height | `chrome.storage.local` | Reopen the chat window at the last size |
+| Pending selection/page action | `chrome.storage.session` | Prefill the matching sidebar or chat tab after a user action |
 
 API keys are stored in plain text in extension storage. Users on shared devices should choose the session-only option or clear local data when finished.
 
@@ -39,7 +41,7 @@ The provider's own privacy policy and retention practices apply. The user is res
 
 ## Data retention and deletion
 
-Conversation history remains until the user deletes a conversation or uses “Clear all local data” in settings. The clear action removes local settings, provider profiles, keys, pending actions and the IndexedDB conversation store.
+Conversation history remains until the user deletes a conversation or uses “Clear all local data” in settings. The clear action removes local settings, per-tab sidebar sessions, provider profiles, keys, pending actions and the IndexedDB conversation store.
 
 ## Children
 

@@ -13,6 +13,8 @@ Chat with the current page and selected text in the Edge sidebar using your own 
 SideBuddy puts a focused AI assistant in the Microsoft Edge sidebar.
 
 - Bring your own OpenAI, Anthropic or Gemini API key.
+- Keep an independent sidebar conversation per tab, with automatic restore when you return.
+- Open the full-page chat in a resizable window that remembers its size.
 - Read the current page only when you turn on page context.
 - Select text to ask, translate, summarize, rewrite or explain.
 - Keep conversations in local browser storage.

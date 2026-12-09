@@ -27,6 +27,7 @@ Run after `pnpm build` and load `.output/chrome-mv3` in `edge://extensions`.
 ## Sidebar chat
 
 - [ ] Click the toolbar icon; the sidebar opens for the active tab.
+- [ ] Click the toolbar icon again; the sidebar closes.
 - [ ] `Ctrl+Shift+Y` opens the sidebar.
 - [ ] Send a short prompt and confirm streaming text appears.
 - [ ] Stop a stream; partial text remains and is marked stopped.
@@ -35,6 +36,22 @@ Run after `pnpm build` and load `.output/chrome-mv3` in `edge://extensions`.
 - [ ] Switch provider from the composer dropdown.
 - [ ] Restart Edge; a local key still works.
 - [ ] Use a session-only key; after restart the UI asks for the key again.
+
+## Per-tab sidebar
+
+- [ ] In General settings, “Sidebar per tab” is enabled by default.
+- [ ] Open the sidebar on tab A, switch to conversation X, type a draft and enable “Read this page”.
+- [ ] Switch to conversation Y and back to X; the draft remains and X is still the active conversation.
+- [ ] Create tab B. The sidebar is not expanded on tab B.
+- [ ] Open the sidebar on tab B; it starts with its own blank/independent session.
+- [ ] Switch between A and B; each tab restores its own sidebar, conversation, draft, selection and page-context toggle.
+- [ ] Close the sidebar on tab A, switch away and back; it remains closed until opened again.
+- [ ] Use the toolbar icon immediately after creating a new tab; the sidebar opens on that tab.
+- [ ] Use a right-click selection action in tab A while tab B has an open sidebar; only tab A receives the prefilled prompt.
+- [ ] Open full-page chat from tab A, then use “Open in sidebar”; tab A is activated and its sidebar opens.
+- [ ] Turn off “Sidebar per tab”; the extension reloads once and one sidebar remains open across tab switches.
+- [ ] Turn it back on; each tab uses an independent sidebar again.
+- [ ] Close a tab with an open sidebar and confirm pending actions/session state are not applied to another tab.
 
 ## Page context and selection
 
@@ -45,13 +62,18 @@ Run after `pnpm build` and load `.output/chrome-mv3` in `edge://extensions`.
 - [ ] Click “Translate”; the sidebar opens with the prompt prefilled but no request sent.
 - [ ] Press Enter manually and confirm the request runs.
 - [ ] Drag the floating ball; position survives a reload.
+- [ ] Drag the floating ball near the left or right edge; it snaps to that edge.
+- [ ] Open the sidebar from the floating ball; click the same ball again to close it.
+- [ ] Manually close the sidebar; the docked floating ball returns to the page edge.
+- [ ] Open and close the sidebar repeatedly; the floating ball remains attached to the same side.
 - [ ] Disable the floating ball in settings; it disappears without a page reload.
 
 ## History and full page
 
 - [ ] Create multiple conversations; open the history drawer and switch between them.
 - [ ] Rename and delete a conversation.
-- [ ] Open full-page chat; history and messages match the sidebar.
+- [ ] Open full-page chat in a separate window; history and messages match the sidebar.
+- [ ] Resize the full-page chat window, close it, and open it again; the same width and height are restored.
 - [ ] Use “Open in sidebar” from full-page chat.
 - [ ] Confirm an old streaming message is marked interrupted after a crash/reload.
 
