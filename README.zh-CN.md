@@ -59,7 +59,11 @@ pnpm build
 | Anthropic Messages | `https://api.anthropic.com/v1` | `claude-sonnet-4-5` |
 | Gemini | `https://generativelanguage.googleapis.com/v1beta` | `gemini-2.5-flash` |
 
-自定义 Base URL 也可以使用，但代理必须实现对应协议，而不是 OpenAI Chat Completions 兼容协议。保存时浏览器会请求该 API 域名的访问权限。
+填写 Base URL 和 API Key 后，点击“拉取模型”会请求 `/v1/models`。在下方平铺列表中可多选模型，选中的模型会出现在聊天输入区的模型菜单中；也可以直接填写自定义模型 ID。
+
+聊天模型菜单还可以设置推理等级（默认、关闭、低、中、高、最高）。
+
+自定义 Base URL 也可以使用，但代理必须实现所选的对应协议。保存时浏览器会请求该 API 域名的访问权限。
 
 “测试连接”会发送一个很小的真实请求，可能产生极少量费用；自动化测试全部使用本地 mock，不使用真实 Key。
 

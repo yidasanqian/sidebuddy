@@ -2,6 +2,13 @@ export type Language = "zh-CN" | "en";
 export type Theme = "system" | "light" | "dark";
 export type KeyStorage = "local" | "session";
 export type ProviderProtocol = "openai" | "openai-chat" | "anthropic" | "google";
+export type ReasoningEffort =
+  | "provider-default"
+  | "none"
+  | "low"
+  | "medium"
+  | "high"
+  | "max";
 
 export type ProviderProfile = {
   id: string;
@@ -9,6 +16,7 @@ export type ProviderProfile = {
   protocol: ProviderProtocol;
   baseUrl: string;
   model: string;
+  models?: string[];
   customHeaders?: Record<string, string>;
   temperature?: number;
   maxTokens?: number;
@@ -24,6 +32,8 @@ export type AppSettings = {
   selectionToolbarEnabled: boolean;
   maxPageChars: number;
   activeProfileId: string | null;
+  activeModel: string | null;
+  reasoning: ReasoningEffort;
 };
 
 export type PageContext = {
@@ -69,6 +79,7 @@ export type Conversation = {
   title: string;
   profileId: string | null;
   model: string | null;
+  reasoning?: ReasoningEffort;
   pageContextEnabled: boolean;
   createdAt: number;
   updatedAt: number;

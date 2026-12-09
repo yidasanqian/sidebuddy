@@ -71,6 +71,7 @@ test("streams a reply through the OpenAI Responses provider", async () => {
           protocol: "openai" as const,
           baseUrl,
           model: "mock-model",
+          models: ["mock-model"],
           keyStorage: "local" as const,
           createdAt: Date.now(),
           updatedAt: Date.now(),
@@ -84,6 +85,8 @@ test("streams a reply through the OpenAI Responses provider", async () => {
             selectionToolbarEnabled: true,
             maxPageChars: 20000,
             activeProfileId: profile.id,
+            activeModel: "mock-model",
+            reasoning: "provider-default" as const,
           },
           "secrets.local": { [profile.id]: "sk-test-e2e" },
         });

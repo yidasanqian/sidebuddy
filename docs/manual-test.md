@@ -14,6 +14,10 @@ Run after `pnpm build` and load `.output/chrome-mv3` in `edge://extensions`.
 - [ ] Add an OpenAI Responses provider with a test key and a small model.
 - [ ] Add an OpenAI Chat Completions provider and confirm the protocol is stored.
 - [ ] The API domain permission prompt appears on save.
+- [ ] With a valid Base URL and key, “Load models” lists models flat and clicking toggles selection.
+- [ ] Multi-select two or more models; they all appear in the chat model menu.
+- [ ] A custom model ID can still be entered manually after loading models.
+- [ ] Change the reasoning level in the chat model menu and confirm it is applied to the next request.
 - [ ] “Test connection” returns success or a clear provider error.
 - [ ] Add an Anthropic Messages provider and confirm the protocol is stored.
 - [ ] Add a Gemini provider and confirm the protocol is stored.

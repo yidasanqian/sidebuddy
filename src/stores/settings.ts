@@ -1,13 +1,18 @@
 import { create } from "zustand";
 import { DEFAULT_SETTINGS } from "../lib/constants";
+import { resolveActiveSelection } from "../lib/ai/selection";
 import {
   deleteProfile as deleteProfileStorage,
   getProfiles,
-  setActiveProfile as setActiveProfileStorage,
 } from "../lib/storage/profiles";
 import { getSettings, updateSettings } from "../lib/storage/settings";
 import { getCustomPrompts } from "../lib/storage/prompts";
-import type { AppSettings, PromptTemplate, ProviderProfile } from "../types/chat";
+import type {
+  AppSettings,
+  PromptTemplate,
+  ProviderProfile,
+  ReasoningEffort,
+} from "../types/chat";
 
 type SettingsState = {
   settings: AppSettings;
@@ -19,9 +24,31 @@ type SettingsState = {
   refreshPrompts: () => Promise<void>;
   update: (patch: Partial<AppSettings>) => Promise<void>;
   setActiveProfile: (profileId: string | null) => Promise<void>;
+  setActiveModel: (profileId: string, model: string) => Promise<void>;
+  setReasoning: (reasoning: ReasoningEffort) => Promise<void>;
   deleteProfile: (profileId: string) => Promise<void>;
   resetLocalState: () => Promise<void>;
 };
+
+async function normalizeActiveSelection(
+  settings: AppSettings,
+  profiles: ProviderProfile[],
+): Promise<AppSettings> {
+  const selection = resolveActiveSelection(
+    profiles,
+    settings.activeProfileId,
+    settings.activeModel,
+  );
+  const activeProfileId = selection?.profile.id ?? null;
+  const activeModel = selection?.model ?? null;
+  if (
+    activeProfileId === settings.activeProfileId &&
+    activeModel === settings.activeModel
+  ) {
+    return settings;
+  }
+  return updateSettings({ activeProfileId, activeModel });
+}
 
 export const useSettingsStore = create<SettingsState>((set, get) => ({
   settings: DEFAULT_SETTINGS,
@@ -36,17 +63,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       getProfiles(),
       getCustomPrompts(),
     ]);
-    let activeProfileId = settings.activeProfileId;
-    if (activeProfileId && !profiles.some((profile) => profile.id === activeProfileId)) {
-      activeProfileId = profiles[0]?.id ?? null;
-    }
-    if (!activeProfileId && profiles[0]) {
-      activeProfileId = profiles[0].id;
-    }
-    const nextSettings =
-      activeProfileId === settings.activeProfileId
-        ? settings
-        : await updateSettings({ activeProfileId });
+    const nextSettings = await normalizeActiveSelection(settings, profiles);
     set({
       settings: nextSettings,
       profiles,
@@ -57,7 +74,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
 
   refreshProfiles: async () => {
     const [profiles, settings] = await Promise.all([getProfiles(), getSettings()]);
-    set({ profiles, settings });
+    set({ profiles, settings: await normalizeActiveSelection(settings, profiles) });
   },
 
   refreshPrompts: async () => {
@@ -69,14 +86,31 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   },
 
   setActiveProfile: async (profileId) => {
-    await setActiveProfileStorage(profileId);
-    set({ settings: { ...get().settings, activeProfileId: profileId } });
+    const profile = get().profiles.find((item) => item.id === profileId);
+    const settings = await updateSettings({
+      activeProfileId: profileId,
+      activeModel: profile?.model ?? null,
+    });
+    set({ settings });
+  },
+
+  setActiveModel: async (profileId, model) => {
+    const settings = await updateSettings({
+      activeProfileId: profileId,
+      activeModel: model,
+    });
+    set({ settings });
+  },
+
+  setReasoning: async (reasoning) => {
+    const settings = await updateSettings({ reasoning });
+    set({ settings });
   },
 
   deleteProfile: async (profileId) => {
     const profiles = await deleteProfileStorage(profileId);
     const settings = await getSettings();
-    set({ profiles, settings });
+    set({ profiles, settings: await normalizeActiveSelection(settings, profiles) });
   },
 
   resetLocalState: async () => {

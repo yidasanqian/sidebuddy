@@ -1,6 +1,6 @@
 import { broadcastSync } from "../sync";
 import { createId, now } from "../utils";
-import type { ChatMessage, Conversation } from "../../types/chat";
+import type { ChatMessage, Conversation, ReasoningEffort } from "../../types/chat";
 import { getDb } from "./db";
 
 export async function listConversations(): Promise<Conversation[]> {
@@ -18,6 +18,7 @@ export async function createConversation(input: {
   title: string;
   profileId: string | null;
   model: string | null;
+  reasoning?: ReasoningEffort;
   pageContextEnabled?: boolean;
 }): Promise<Conversation> {
   const timestamp = now();
@@ -26,6 +27,7 @@ export async function createConversation(input: {
     title: input.title.trim() || "New chat",
     profileId: input.profileId,
     model: input.model,
+    reasoning: input.reasoning,
     pageContextEnabled: input.pageContextEnabled ?? false,
     createdAt: timestamp,
     updatedAt: timestamp,

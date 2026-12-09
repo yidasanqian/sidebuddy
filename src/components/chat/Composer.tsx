@@ -23,7 +23,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
-import { ProviderMenu } from "./ProviderMenu";
+import { ModelMenu } from "./ModelMenu";
 
 export function Composer() {
   const { t } = useTranslation();
@@ -192,7 +192,7 @@ export function Composer() {
           </DropdownMenu>
 
           <div className="ml-auto flex items-center gap-1">
-            <ProviderMenu />
+            <ModelMenu />
             {isStreaming ? (
               <Button
                 size="icon"

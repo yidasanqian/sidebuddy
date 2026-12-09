@@ -1,17 +1,18 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { generateText } from "ai";
-import { Sparkles } from "lucide-react";
+import { Check, RefreshCw, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import type { KeyStorage, ProviderProfile, ProviderProtocol } from "../../types/chat";
+import { isTimeoutError, providerErrorMessage, providerErrorStatus } from "../../lib/ai/errors";
+import { fetchProviderModels } from "../../lib/ai/models";
 import { createLanguageModel } from "../../lib/ai/provider";
 import { DEFAULT_BASE_URLS, PROTOCOL_LABELS } from "../../lib/ai/protocols";
 import { validateApiUrl } from "../../lib/ai/url";
-import { providerErrorStatus } from "../../lib/ai/errors";
 import { requestHostPermission } from "../../lib/permissions";
 import { getSecretForProfile, saveSecret } from "../../lib/storage/secrets";
 import { upsertProfile } from "../../lib/storage/profiles";
-import { createId } from "../../lib/utils";
+import { cn, createId } from "../../lib/utils";
 import { Button } from "../ui/button";
 import { Input, Label, Textarea } from "../ui/input";
 import { SelectField } from "../ui/select-field";
@@ -82,6 +83,10 @@ export function ProviderForm({ profile, onSaved, onCancel, onDelete }: ProviderF
   const [baseUrl, setBaseUrl] = useState(profile?.baseUrl ?? "");
   const [apiKey, setApiKey] = useState("");
   const [model, setModel] = useState(profile?.model ?? "");
+  const [selectedModels, setSelectedModels] = useState<string[]>(() => {
+    const initial = profile?.models?.length ? profile.models : profile?.model ? [profile.model] : [];
+    return [...new Set(initial.map((item) => item.trim()).filter(Boolean))];
+  });
   const [customHeaders, setCustomHeaders] = useState(
     profile?.customHeaders ? JSON.stringify(profile.customHeaders, null, 2) : "",
   );
@@ -93,6 +98,9 @@ export function ProviderForm({ profile, onSaved, onCancel, onDelete }: ProviderF
   );
   const [keyStorage, setKeyStorage] = useState<KeyStorage>(profile?.keyStorage ?? "local");
   const [hasExistingKey, setHasExistingKey] = useState(false);
+  const [models, setModels] = useState<string[]>([]);
+  const [modelsLoading, setModelsLoading] = useState(false);
+  const [modelsError, setModelsError] = useState("");
   const [error, setError] = useState("");
   const [testing, setTesting] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -111,6 +119,15 @@ export function ProviderForm({ profile, onSaved, onCancel, onDelete }: ProviderF
     };
   }, [profile]);
 
+  useEffect(() => {
+    setModels([]);
+    setModelsError("");
+  }, [protocol, baseUrl, apiKey, customHeaders]);
+
+  const availableModels = [...new Set([...models, ...selectedModels])].sort((left, right) =>
+    left.localeCompare(right),
+  );
+
   const title = isEditing ? t("settings.editProvider") : t("settings.addProvider");
   const keyPlaceholder = hasExistingKey ? t("settings.apiKeyKeep") : t("settings.apiKeyPlaceholder");
 
@@ -118,13 +135,39 @@ export function ProviderForm({ profile, onSaved, onCancel, onDelete }: ProviderF
     setName(preset.name);
     setProtocol(preset.protocol);
     setBaseUrl(preset.baseUrl);
-    if (!model) setModel(preset.model);
+    if (!model) {
+      setModel(preset.model);
+      setSelectedModels([preset.model]);
+    }
     setError("");
+  };
+
+  const toggleModel = (modelId: string) => {
+    const inputModel = model.trim();
+    const current =
+      inputModel && !selectedModels.includes(inputModel)
+        ? [...selectedModels, inputModel]
+        : selectedModels;
+    const selected = current.includes(modelId);
+    const next = selected
+      ? current.filter((item) => item !== modelId)
+      : [...current, modelId];
+    setSelectedModels(next);
+    if (!selected && !model.trim()) setModel(modelId);
+    if (selected && model.trim() === modelId) setModel(next[0] ?? "");
+  };
+
+  const addCustomModel = () => {
+    const modelId = model.trim();
+    if (!modelId) return;
+    setSelectedModels((current) =>
+      current.includes(modelId) ? current : [...current, modelId],
+    );
   };
 
   const validate = () => {
     if (!name.trim()) throw new Error(t("settings.providerName"));
-    if (!model.trim()) throw new Error(t("settings.model"));
+    if (!model.trim() && selectedModels.length === 0) throw new Error(t("settings.model"));
     validateApiUrl(baseUrl);
     const headers = parseHeaders(customHeaders);
     const temp = parseOptionalNumber(temperature, t("settings.temperature"));
@@ -140,12 +183,14 @@ export function ProviderForm({ profile, onSaved, onCancel, onDelete }: ProviderF
 
   const buildProfile = (headers?: Record<string, string>, temp?: number, tokens?: number) => {
     const timestamp = Date.now();
+    const defaultModel = model.trim() || selectedModels[0] || "";
     return {
       id: profile?.id ?? createId(),
       name: name.trim(),
       protocol,
       baseUrl: baseUrl.trim().replace(/\/+$/, ""),
-      model: model.trim(),
+      model: defaultModel,
+      models: [...new Set([defaultModel, ...selectedModels].filter(Boolean))],
       customHeaders: headers,
       temperature: temp,
       maxTokens: tokens,
@@ -155,19 +200,54 @@ export function ProviderForm({ profile, onSaved, onCancel, onDelete }: ProviderF
     } satisfies ProviderProfile;
   };
 
-  const ensurePermission = async () => {
+  const ensureApiAccess = async (onError: (message: string) => void) => {
     try {
       validateApiUrl(baseUrl);
     } catch {
-      setError(t("settings.invalidUrl"));
+      onError(t("settings.invalidUrl"));
       return false;
     }
     const granted = await requestHostPermission(baseUrl);
     if (!granted) {
-      setError(t("settings.permissionDenied"));
+      onError(t("settings.permissionDenied"));
       return false;
     }
     return true;
+  };
+
+  const ensurePermission = () => ensureApiAccess(setError);
+
+  const handleLoadModels = async () => {
+    setModelsError("");
+    setModelsLoading(true);
+    try {
+      if (!(await ensureApiAccess(setModelsError))) return;
+
+      let headers: Record<string, string> | undefined;
+      try {
+        headers = parseHeaders(customHeaders);
+      } catch {
+        setModelsError(t("settings.invalidHeaders"));
+        return;
+      }
+
+      setModels([]);
+      const existingKey = profile ? await getSecretForProfile(profile) : null;
+      const key = apiKey.trim() || existingKey || "";
+      const next = await fetchProviderModels({
+        protocol,
+        baseUrl,
+        apiKey: key,
+        customHeaders: headers,
+      });
+      setModels(next);
+      if (next.length === 0) setModelsError(t("settings.noModels"));
+    } catch (cause) {
+      const message = isTimeoutError(cause) ? t("errors.timeout") : providerErrorMessage(cause);
+      setModelsError(t("settings.modelListFailed", { message }));
+    } finally {
+      setModelsLoading(false);
+    }
   };
 
   const handleSave = async () => {
@@ -299,15 +379,6 @@ export function ProviderForm({ profile, onSaved, onCancel, onDelete }: ProviderF
             ))}
           </SelectField>
         </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="provider-model">{t("settings.model")}</Label>
-          <Input
-            id="provider-model"
-            value={model}
-            onChange={(event) => setModel(event.target.value)}
-            placeholder={t("settings.modelPlaceholder")}
-          />
-        </div>
         <div className="space-y-1.5 sm:col-span-2">
           <Label htmlFor="provider-base-url">{t("settings.baseUrl")}</Label>
           <Input
@@ -342,6 +413,65 @@ export function ProviderForm({ profile, onSaved, onCancel, onDelete }: ProviderF
               <option value="session">{t("settings.keyStorageSession")}</option>
             </SelectField>
           </div>
+        </div>
+        <div className="space-y-1.5 sm:col-span-2">
+          <div className="flex items-center justify-between gap-3">
+            <Label htmlFor="provider-model">{t("settings.model")}</Label>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleLoadModels}
+              disabled={modelsLoading || saving || testing}
+            >
+              {modelsLoading ? <Spinner className="size-3.5" /> : <RefreshCw className="size-3.5" />}
+              {modelsLoading ? t("settings.loadingModels") : t("settings.refreshModels")}
+            </Button>
+          </div>
+          <Input
+            id="provider-model"
+            value={model}
+            onChange={(event) => setModel(event.target.value)}
+            onBlur={addCustomModel}
+            placeholder={t("settings.modelPlaceholder")}
+            spellCheck={false}
+          />
+          <p className="text-[11px] leading-4 text-slate-400">{t("settings.modelHint")}</p>
+          {availableModels.length > 0 ? (
+            <div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50/60 p-2 dark:border-slate-700 dark:bg-slate-950/40">
+              {availableModels.map((modelId) => {
+                const selected = selectedModels.includes(modelId);
+                return (
+                  <button
+                    key={modelId}
+                    type="button"
+                    title={modelId}
+                    aria-pressed={selected}
+                    onClick={() => toggleModel(modelId)}
+                    className={cn(
+                      "inline-flex max-w-full items-center gap-1 rounded-full border px-2.5 py-1 text-xs transition",
+                      selected
+                        ? "border-buddy-500 bg-buddy-50 text-buddy-700 dark:border-buddy-600 dark:bg-buddy-950 dark:text-buddy-200"
+                        : "border-slate-200 bg-white text-slate-600 hover:border-buddy-300 hover:text-buddy-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-buddy-700 dark:hover:text-buddy-200",
+                    )}
+                  >
+                    {selected ? <Check className="size-3 shrink-0" /> : null}
+                    <span className="truncate">{modelId}</span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
+          {selectedModels.length > 0 || models.length > 0 ? (
+            <p className="text-[11px] leading-4 text-slate-400">
+              {t("settings.modelsSelected", { count: selectedModels.length })}
+              {models.length > 0
+                ? ` · ${t("settings.modelsFetched", { count: models.length })}`
+                : ""}
+            </p>
+          ) : null}
+          {modelsError ? (
+            <p className="text-[11px] leading-4 text-red-600 dark:text-red-400">{modelsError}</p>
+          ) : null}
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="provider-temperature">{t("settings.temperature")}</Label>

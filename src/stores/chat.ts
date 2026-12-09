@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { streamChat } from "../lib/ai/chat";
 import { isAbortError, toChatApiError } from "../lib/ai/errors";
 import { pagePrompt, resolvePrompt, selectionPrompt } from "../lib/ai/prompt";
+import { getProfileModels, resolveActiveSelection } from "../lib/ai/selection";
 import { createSyncChannel, type SyncEvent } from "../lib/sync";
 import {
   addMessage,
@@ -30,6 +31,7 @@ import type {
   PageContext,
   PendingAction,
   ProviderProfile,
+  ReasoningEffort,
   SelectionAction,
 } from "../types/chat";
 import { useSettingsStore } from "./settings";
@@ -66,7 +68,8 @@ type ChatState = {
   clearSelection: () => void;
   setPageContextEnabled: (enabled: boolean) => Promise<void>;
   refreshPageMeta: () => Promise<void>;
-  setProvider: (profileId: string) => Promise<void>;
+  setModel: (profileId: string, model: string) => Promise<void>;
+  setReasoning: (reasoning: ReasoningEffort) => Promise<void>;
   send: () => Promise<void>;
   retry: () => Promise<void>;
   stop: () => void;
@@ -119,12 +122,12 @@ export const useChatStore = create<ChatState>((set, get) => {
     });
   };
 
-  const resolveProfile = (): ProviderProfile | null => {
+  const resolveSelection = (): { profile: ProviderProfile; model: string } | null => {
     const settings = useSettingsStore.getState();
-    return (
-      settings.profiles.find((profile) => profile.id === settings.settings.activeProfileId) ??
-      settings.profiles[0] ??
-      null
+    return resolveActiveSelection(
+      settings.profiles,
+      settings.settings.activeProfileId,
+      settings.settings.activeModel,
     );
   };
 
@@ -142,6 +145,8 @@ export const useChatStore = create<ChatState>((set, get) => {
     pageContext: PageContext | null;
     selection: string;
     profile: ProviderProfile;
+    model: string;
+    reasoning: ReasoningEffort;
     apiKey: string;
     requestText?: string;
   }) => {
@@ -203,6 +208,8 @@ export const useChatStore = create<ChatState>((set, get) => {
         userMessage: args.requestText
           ? { ...args.userMessage, content: args.requestText }
           : args.userMessage,
+        modelId: args.model,
+        reasoning: args.reasoning,
         pageContext: args.pageContext,
         selection: args.selection,
         signal: controller.signal,
@@ -377,6 +384,22 @@ export const useChatStore = create<ChatState>((set, get) => {
         selectionAction: null,
         notice: null,
       });
+      const settingsStore = useSettingsStore.getState();
+      if (conversation.profileId) {
+        const profile = settingsStore.profiles.find(
+          (item) => item.id === conversation.profileId,
+        );
+        if (profile) {
+          const model =
+            conversation.model && getProfileModels(profile).includes(conversation.model)
+              ? conversation.model
+              : profile.model;
+          await settingsStore.setActiveModel(profile.id, model);
+        }
+      }
+      if (conversation.reasoning) {
+        await settingsStore.setReasoning(conversation.reasoning);
+      }
       if (conversation.pageContextEnabled) void get().refreshPageMeta();
     },
 
@@ -444,15 +467,23 @@ export const useChatStore = create<ChatState>((set, get) => {
       }
     },
 
-    setProvider: async (profileId) => {
-      await useSettingsStore.getState().setActiveProfile(profileId);
-      const profile = useSettingsStore.getState().profiles.find((item) => item.id === profileId);
+    setModel: async (profileId, model) => {
+      await useSettingsStore.getState().setActiveModel(profileId, model);
       const conversationId = get().activeConversationId;
-      if (conversationId && profile) {
+      if (conversationId) {
         await updateConversation(conversationId, {
-          profileId: profile.id,
-          model: profile.model,
+          profileId,
+          model,
         });
+        set({ conversations: await listConversations() });
+      }
+    },
+
+    setReasoning: async (reasoning) => {
+      await useSettingsStore.getState().setReasoning(reasoning);
+      const conversationId = get().activeConversationId;
+      if (conversationId) {
+        await updateConversation(conversationId, { reasoning });
         set({ conversations: await listConversations() });
       }
     },
@@ -462,11 +493,13 @@ export const useChatStore = create<ChatState>((set, get) => {
       const text = state.draft.trim();
       if (!text || state.isStreaming) return;
 
-      const profile = resolveProfile();
-      if (!profile) {
+      const activeSelection = resolveSelection();
+      if (!activeSelection) {
         set({ notice: "chat.noProvider" });
         return;
       }
+      const { profile, model } = activeSelection;
+      const reasoning = useSettingsStore.getState().settings.reasoning;
       const apiKey = await resolveCredential(profile);
       if (apiKey === null) return;
 
@@ -487,15 +520,21 @@ export const useChatStore = create<ChatState>((set, get) => {
         conversation = await createConversation({
           title: titleFromText(text),
           profileId: profile.id,
-          model: profile.model,
+          model,
+          reasoning,
           pageContextEnabled: state.pageContextEnabled,
         });
         set({ activeConversationId: conversation.id, conversations: await listConversations() });
-      } else if (conversation.profileId !== profile.id || conversation.model !== profile.model) {
+      } else if (
+        conversation.profileId !== profile.id ||
+        conversation.model !== model ||
+        conversation.reasoning !== reasoning
+      ) {
         conversation =
           (await updateConversation(conversation.id, {
             profileId: profile.id,
-            model: profile.model,
+            model,
+            reasoning,
           })) ?? conversation;
       }
 
@@ -526,6 +565,8 @@ export const useChatStore = create<ChatState>((set, get) => {
         pageContext: usesPageVariable ? null : pageContext,
         selection: usesSelectionVariable ? "" : selection,
         profile,
+        model,
+        reasoning,
         apiKey,
         requestText: resolved.text,
       });
@@ -551,11 +592,18 @@ export const useChatStore = create<ChatState>((set, get) => {
         : undefined;
       if (!userMessage || !conversation) return;
 
-      const profile = resolveProfile();
-      if (!profile) {
+      const selection = resolveSelection();
+      if (!selection) {
         set({ notice: "chat.noProvider" });
         return;
       }
+      const settings = useSettingsStore.getState();
+      const profile =
+        (conversation.profileId
+          ? settings.profiles.find((item) => item.id === conversation.profileId)
+          : null) ?? selection.profile;
+      const model = conversation.model ?? selection.model;
+      const reasoning = conversation.reasoning ?? settings.settings.reasoning;
       const apiKey = await resolveCredential(profile);
       if (apiKey === null) return;
       const pageContext = await preparePageContext();
@@ -576,6 +624,8 @@ export const useChatStore = create<ChatState>((set, get) => {
         pageContext: usesPageVariable ? null : pageContext,
         selection: "",
         profile,
+        model,
+        reasoning,
         apiKey,
         requestText: resolved.text,
       });

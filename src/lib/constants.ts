@@ -13,6 +13,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   selectionToolbarEnabled: true,
   maxPageChars: DEFAULT_MAX_PAGE_CHARS,
   activeProfileId: null,
+  activeModel: null,
+  reasoning: "provider-default",
 };
 
 export const STORAGE_KEYS = {

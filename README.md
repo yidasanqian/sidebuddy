@@ -59,7 +59,11 @@ Open the settings page, click **Add provider**, then choose a protocol and enter
 | Anthropic Messages | `https://api.anthropic.com/v1` | `claude-sonnet-4-5` |
 | Gemini | `https://generativelanguage.googleapis.com/v1beta` | `gemini-2.5-flash` |
 
-Custom Base URLs are supported, but the proxy must implement the selected native protocol, not the OpenAI Chat Completions compatibility protocol. When you save a provider, the browser requests access to that API origin.
+After entering the Base URL and API key, click **Load models** to fetch `/v1/models`. Click models in the flat list to select one or more; the selected models appear in the chat model menu. You can still type a custom model ID directly.
+
+The chat model menu also sets the reasoning level (`Auto`, `Off`, `Low`, `Medium`, `High`, or `Max`).
+
+Custom Base URLs are supported, but the proxy must implement the selected protocol. When you save a provider, the browser requests access to that API origin.
 
 **Test connection** sends a small real request and may incur a minimal charge. Automated tests use local mocks only and never real keys.
 

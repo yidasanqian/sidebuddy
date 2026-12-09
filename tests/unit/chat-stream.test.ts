@@ -3,7 +3,12 @@ import { simulateReadableStream } from "ai";
 import type { LanguageModelV4StreamPart } from "@ai-sdk/provider";
 import { MockLanguageModelV4 } from "ai/test";
 import { streamChat } from "../../src/lib/ai/chat";
-import type { ChatMessage, ProviderProfile, StreamEvent } from "../../src/types/chat";
+import type {
+  ChatMessage,
+  ProviderProfile,
+  ReasoningEffort,
+  StreamEvent,
+} from "../../src/types/chat";
 
 const profile: ProviderProfile = {
   id: "p1",
@@ -25,7 +30,10 @@ const userMessage: ChatMessage = {
   createdAt: 1,
 };
 
-async function collectModelEvents(model: MockLanguageModelV4): Promise<StreamEvent[]> {
+async function collectModelEvents(
+  model: MockLanguageModelV4,
+  reasoning?: ReasoningEffort,
+): Promise<StreamEvent[]> {
   const events: StreamEvent[] = [];
   for await (const event of streamChat({
     profile,
@@ -33,6 +41,7 @@ async function collectModelEvents(model: MockLanguageModelV4): Promise<StreamEve
     history: [],
     userMessage,
     model,
+    reasoning,
   })) {
     events.push(event);
   }
@@ -99,6 +108,40 @@ describe("AI SDK stream adapter", () => {
 
     const events = await collectModelEvents(model);
     expect(events.at(-1)).toMatchObject({ type: "error", message: "boom" });
+  });
+
+  it("forwards the reasoning level to the model call", async () => {
+    let receivedReasoning: unknown;
+    const model = new MockLanguageModelV4({
+      doStream: async (options) => {
+        receivedReasoning = options.reasoning;
+        return {
+          stream: simulateReadableStream<LanguageModelV4StreamPart>({
+            chunks: [
+              { type: "stream-start" as const, warnings: [] },
+              {
+                type: "text-start" as const,
+                id: "t1",
+              },
+              { type: "text-delta" as const, id: "t1", delta: "OK" },
+              { type: "text-end" as const, id: "t1" },
+              {
+                type: "finish" as const,
+                finishReason: { unified: "stop" as const, raw: "stop" },
+                usage: {
+                  inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
+                  outputTokens: { total: 1, text: 1, reasoning: 0 },
+                },
+              },
+            ],
+            chunkDelayInMs: 0,
+          }),
+        };
+      },
+    });
+
+    await collectModelEvents(model, "max");
+    expect(receivedReasoning).toBe("max");
   });
 });
 

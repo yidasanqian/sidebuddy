@@ -8,6 +8,7 @@ import { normalizeProviderBaseUrl } from "./url";
 export function createLanguageModel(
   profile: ProviderProfile,
   apiKey: string,
+  modelId = profile.model,
 ): LanguageModelV4 {
   const baseURL = normalizeProviderBaseUrl(profile.baseUrl);
   const common = {
@@ -18,9 +19,9 @@ export function createLanguageModel(
 
   switch (profile.protocol) {
     case "openai":
-      return createOpenAI(common).responses(profile.model);
+      return createOpenAI(common).responses(modelId);
     case "openai-chat":
-      return createOpenAI(common).chat(profile.model);
+      return createOpenAI(common).chat(modelId);
     case "anthropic":
       return createAnthropic({
         ...common,
@@ -28,9 +29,9 @@ export function createLanguageModel(
           "anthropic-dangerous-direct-browser-access": "true",
           ...profile.customHeaders,
         },
-      }).messages(profile.model);
+      }).messages(modelId);
     case "google":
-      return createGoogle(common)(profile.model);
+      return createGoogle(common)(modelId);
   }
 }
 

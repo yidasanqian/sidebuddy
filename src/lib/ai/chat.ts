@@ -1,5 +1,11 @@
 import { streamText, type LanguageModel, type ModelMessage } from "ai";
-import type { ChatMessage, PageContext, ProviderProfile, StreamEvent } from "../../types/chat";
+import type {
+  ChatMessage,
+  PageContext,
+  ProviderProfile,
+  ReasoningEffort,
+  StreamEvent,
+} from "../../types/chat";
 import { isAbortError, toChatApiError } from "./errors";
 import { createLanguageModel } from "./provider";
 import { buildPrompt } from "./prompt";
@@ -13,11 +19,13 @@ export type StreamChatOptions = {
   selection?: string;
   signal?: AbortSignal;
   model?: LanguageModel;
+  modelId?: string;
+  reasoning?: ReasoningEffort;
 };
 
 export async function* streamChat(options: StreamChatOptions): AsyncGenerator<StreamEvent> {
   const { profile, apiKey, history, userMessage, pageContext, selection, signal } = options;
-  const model = options.model ?? createLanguageModel(profile, apiKey);
+  const model = options.model ?? createLanguageModel(profile, apiKey, options.modelId);
   const prompt = buildPrompt({
     history,
     userText: userMessage.content,
@@ -32,6 +40,8 @@ export async function* streamChat(options: StreamChatOptions): AsyncGenerator<St
       messages: prompt.messages as ModelMessage[],
       temperature: profile.temperature,
       maxOutputTokens: profile.maxTokens,
+      reasoning:
+        options.reasoning === "provider-default" ? undefined : options.reasoning,
       abortSignal: signal,
       maxRetries: 0,
     });
