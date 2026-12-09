@@ -12,10 +12,19 @@ import { BrandMark } from "../ui/brand-mark";
 import type { AppSettings, SelectionAction } from "../../types/chat";
 
 const BALL_SIZE = 44;
+const EDGE_GAP = 18;
+const SNAP_DISTANCE = 28;
 const POSITION_KEY = "floatingPosition";
 
 type Position = { left: number; top: number };
-type SelectionState = { text: string; left: number; top: number };
+type DockSide = "left" | "right" | null;
+type StoredFloatingPosition = Position & { dock?: DockSide };
+type SelectionState = {
+  text: string;
+  left: number;
+  top: number;
+  placement: "above" | "below";
+};
 
 function clampPosition(position: Position): Position {
   return {
@@ -24,11 +33,26 @@ function clampPosition(position: Position): Position {
   };
 }
 
+function dockPosition(side: Exclude<DockSide, null>, top: number): Position {
+  return clampPosition({
+    left: side === "right" ? window.innerWidth - BALL_SIZE - EDGE_GAP : EDGE_GAP,
+    top,
+  });
+}
+
+function detectDock(position: Position): Exclude<DockSide, null> | null {
+  if (position.left <= SNAP_DISTANCE) return "left";
+  if (window.innerWidth - BALL_SIZE - position.left <= SNAP_DISTANCE) return "right";
+  return null;
+}
+
 function defaultPosition(): Position {
-  return {
-    left: window.innerWidth - BALL_SIZE - 18,
-    top: window.innerHeight - 128,
-  };
+  return dockPosition("right", window.innerHeight - 128);
+}
+
+function saveFloatingPosition(position: Position, dock: DockSide): void {
+  const value: StoredFloatingPosition = { ...position, dock };
+  void chrome.storage.local.set({ [POSITION_KEY]: value });
 }
 
 function SelectionToolbar({
@@ -63,9 +87,19 @@ function SelectionToolbar({
         display: "flex",
         flexWrap: "wrap",
         alignItems: "center",
+        transform: selection.placement === "above" ? "translateY(-100%)" : undefined,
       }}
       onMouseDown={(event) => event.preventDefault()}
     >
+      <span
+        className="grid size-6 shrink-0 place-items-center"
+        title={t("appName")}
+        aria-label={t("appName")}
+        role="img"
+      >
+        <BrandMark className="size-6" />
+      </span>
+      <span className="mx-1 h-5 w-px shrink-0 bg-slate-200 dark:bg-slate-700" aria-hidden="true" />
       {actions.map((action) => (
         <button
           key={action}
@@ -83,6 +117,8 @@ function SelectionToolbar({
 function FloatingBuddy({ onOpen }: { onOpen: () => void }) {
   const { t } = useTranslation();
   const [position, setPosition] = useState<Position>(() => defaultPosition());
+  const [dock, setDock] = useState<DockSide>("right");
+  const positionRef = useRef(position);
   const dragRef = useRef<{
     pointerId: number;
     startX: number;
@@ -92,22 +128,52 @@ function FloatingBuddy({ onOpen }: { onOpen: () => void }) {
     moved: boolean;
   } | null>(null);
 
+  const updatePosition = (next: Position) => {
+    positionRef.current = next;
+    setPosition(next);
+  };
+
   useEffect(() => {
     let active = true;
     void chrome.storage.local.get(POSITION_KEY).then((stored) => {
       if (!active) return;
-      const value = stored[POSITION_KEY] as Position | undefined;
+      const value = stored[POSITION_KEY] as StoredFloatingPosition | undefined;
       if (value && Number.isFinite(value.left) && Number.isFinite(value.top)) {
-        setPosition(clampPosition(value));
+        const storedDock: DockSide =
+          value.dock === "left" || value.dock === "right" || value.dock === null
+            ? value.dock
+            : "right";
+        const next =
+          storedDock === null
+            ? clampPosition(value)
+            : dockPosition(storedDock, value.top);
+        positionRef.current = next;
+        setDock(storedDock);
+        setPosition(next);
       }
     });
-    const onResize = () => setPosition((current) => clampPosition(current));
-    window.addEventListener("resize", onResize);
     return () => {
       active = false;
-      window.removeEventListener("resize", onResize);
     };
   }, []);
+
+  useEffect(() => {
+    const onResize = () =>
+      setPosition((current) => {
+        const next =
+          dock === null
+            ? clampPosition(current)
+            : dockPosition(dock, current.top);
+        positionRef.current = next;
+        return next;
+      });
+    window.addEventListener("resize", onResize);
+    window.visualViewport?.addEventListener("resize", onResize);
+    return () => {
+      window.removeEventListener("resize", onResize);
+      window.visualViewport?.removeEventListener("resize", onResize);
+    };
+  }, [dock]);
 
   const onPointerDown = (event: ReactPointerEvent<HTMLButtonElement>) => {
     event.preventDefault();
@@ -116,8 +182,8 @@ function FloatingBuddy({ onOpen }: { onOpen: () => void }) {
       pointerId: event.pointerId,
       startX: event.clientX,
       startY: event.clientY,
-      startLeft: position.left,
-      startTop: position.top,
+      startLeft: positionRef.current.left,
+      startTop: positionRef.current.top,
       moved: false,
     };
   };
@@ -129,7 +195,10 @@ function FloatingBuddy({ onOpen }: { onOpen: () => void }) {
     const dy = event.clientY - drag.startY;
     if (Math.abs(dx) > 3 || Math.abs(dy) > 3) drag.moved = true;
     if (!drag.moved) return;
-    setPosition(clampPosition({ left: drag.startLeft + dx, top: drag.startTop + dy }));
+    if (dock !== null) setDock(null);
+    updatePosition(
+      clampPosition({ left: drag.startLeft + dx, top: drag.startTop + dy }),
+    );
   };
 
   const finishDrag = (event: ReactPointerEvent<HTMLButtonElement>) => {
@@ -137,7 +206,15 @@ function FloatingBuddy({ onOpen }: { onOpen: () => void }) {
     if (!drag || drag.pointerId !== event.pointerId) return;
     dragRef.current = null;
     if (drag.moved) {
-      void chrome.storage.local.set({ [POSITION_KEY]: position });
+      const current = positionRef.current;
+      const nextDock = detectDock(current);
+      const nextPosition =
+        nextDock === null
+          ? clampPosition(current)
+          : dockPosition(nextDock, current.top);
+      setDock(nextDock);
+      updatePosition(nextPosition);
+      saveFloatingPosition(nextPosition, nextDock);
     } else {
       onOpen();
     }
@@ -229,13 +306,14 @@ export function ContentApp() {
           hide();
           return;
         }
-        const estimatedWidth = 360;
+        const estimatedWidth = 404;
         const left = Math.min(
           Math.max(8, rect.left + rect.width / 2 - estimatedWidth / 2),
           Math.max(8, window.innerWidth - estimatedWidth - 8),
         );
-        const top = rect.top > 56 ? rect.top - 46 : rect.bottom + 8;
-        setSelection({ text, left, top });
+        const above = rect.top > 90;
+        const top = above ? rect.top - 8 : rect.bottom + 8;
+        setSelection({ text, left, top, placement: above ? "above" : "below" });
       }, 20);
     };
 

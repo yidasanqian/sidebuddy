@@ -30,6 +30,7 @@ export type AppSettings = {
   theme: Theme;
   floatingBallEnabled: boolean;
   selectionToolbarEnabled: boolean;
+  sidePanelFollowTab: boolean;
   maxPageChars: number;
   activeProfileId: string | null;
   activeModel: string | null;
@@ -63,6 +64,7 @@ export type ChatMessage = {
   role: ChatRole;
   content: string;
   reasoning?: string;
+  streamOwner?: string;
   status: "streaming" | "complete" | "stopped" | "error";
   error?: string;
   errorStatus?: number;
@@ -72,6 +74,15 @@ export type ChatMessage = {
     promptTokens?: number;
     completionTokens?: number;
   };
+};
+
+export type TabChatSession = {
+  activeConversationId: string | null;
+  draft: string;
+  pageContextEnabled: boolean;
+  selection: string;
+  selectionAction: SelectionAction | null;
+  updatedAt: number;
 };
 
 export type Conversation = {

@@ -8,6 +8,7 @@ import {
   getConversation,
   listConversations,
   listMessages,
+  markStaleStreamingMessages,
   updateConversation,
 } from "../../src/lib/storage/conversations";
 import { deleteSideBuddyDb } from "../../src/lib/storage/db";
@@ -60,6 +61,42 @@ describe("conversation repository", () => {
     await deleteConversation(conversation.id);
     expect(await listMessages(conversation.id)).toEqual([]);
     expect(await getConversation(conversation.id)).toBeUndefined();
+  });
+
+  it("only stops stale streaming messages owned by the current consumer", async () => {
+    const conversation = await createConversation({
+      title: "Streams",
+      profileId: null,
+      model: null,
+    });
+    await addMessage({
+      id: "owned",
+      conversationId: conversation.id,
+      role: "assistant",
+      content: "partial",
+      status: "streaming",
+      streamOwner: "sidepanel:tab:1",
+      createdAt: 1,
+    });
+    await addMessage({
+      id: "other",
+      conversationId: conversation.id,
+      role: "assistant",
+      content: "partial",
+      status: "streaming",
+      streamOwner: "sidepanel:tab:2",
+      createdAt: 2,
+    });
+
+    await markStaleStreamingMessages("sidepanel:tab:1");
+    const messages = await listMessages(conversation.id);
+    expect(messages.find((message) => message.id === "owned")).toMatchObject({
+      status: "stopped",
+      streamOwner: undefined,
+    });
+    expect(messages.find((message) => message.id === "other")?.status).toBe(
+      "streaming",
+    );
   });
 });
 

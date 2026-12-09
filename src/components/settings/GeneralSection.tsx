@@ -1,6 +1,14 @@
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Eraser, Keyboard, Languages, Palette, PanelsTopLeft, TextSelect } from "lucide-react";
+import {
+  Eraser,
+  Keyboard,
+  Languages,
+  Palette,
+  PanelRight,
+  PanelsTopLeft,
+  TextSelect,
+} from "lucide-react";
 import { toast } from "sonner";
 import { clearAllConversations } from "../../lib/storage/conversations";
 import { deleteSideBuddyDb } from "../../lib/storage/db";
@@ -52,6 +60,14 @@ export function GeneralSection() {
     await deleteSideBuddyDb();
     toast.success(t("settings.dataCleared"));
     setTimeout(() => window.location.reload(), 300);
+  };
+
+  const changeSidePanelMode = async (followTab: boolean) => {
+    await update({ sidePanelFollowTab: followTab });
+    if (!followTab) {
+      toast.info(t("settings.reloadingSidePanelMode"));
+      window.setTimeout(() => chrome.runtime.reload(), 700);
+    }
   };
 
   return (
@@ -110,6 +126,17 @@ export function GeneralSection() {
           <Switch
             checked={settings.selectionToolbarEnabled}
             onCheckedChange={(checked) => void update({ selectionToolbarEnabled: checked })}
+          />
+        </SettingRow>
+        <SettingRow
+          icon={<PanelRight className="size-4" />}
+          title={t("settings.sidePanelFollowTab")}
+          description={t("settings.sidePanelFollowTabHint")}
+        >
+          <Switch
+            checked={settings.sidePanelFollowTab}
+            aria-label={t("settings.sidePanelFollowTab")}
+            onCheckedChange={(checked) => void changeSidePanelMode(checked)}
           />
         </SettingRow>
         <SettingRow

@@ -16,6 +16,11 @@ import {
   updateConversation,
   updateMessage,
 } from "../lib/storage/conversations";
+import {
+  createEmptyTabChatSession,
+  getTabChatSession,
+  saveTabChatSession,
+} from "../lib/storage/tabSessions";
 import { takePendingAction } from "../lib/storage/pending";
 import { getSecretForProfile } from "../lib/storage/secrets";
 import {
@@ -33,6 +38,7 @@ import type {
   ProviderProfile,
   ReasoningEffort,
   SelectionAction,
+  TabChatSession,
 } from "../types/chat";
 import { useSettingsStore } from "./settings";
 
@@ -41,6 +47,7 @@ type ChatSurface = "sidepanel" | "chat";
 type ChatState = {
   surface: ChatSurface;
   sourceTabId: number | null;
+  consumerId: string;
   canReadPage: boolean;
   initialized: boolean;
   conversations: Conversation[];
@@ -56,7 +63,11 @@ type ChatState = {
   streamingMessageId: string | null;
   notice: string | null;
   focusNonce: number;
-  initialize: (options: { surface: ChatSurface; sourceTabId?: number | null }) => Promise<void>;
+  initialize: (options: {
+    surface: ChatSurface;
+    sourceTabId?: number | null;
+    consumerId: string;
+  }) => Promise<void>;
   refreshConversations: () => Promise<void>;
   refreshActiveMessages: () => Promise<void>;
   newConversation: () => Promise<void>;
@@ -74,12 +85,21 @@ type ChatState = {
   retry: () => Promise<void>;
   stop: () => void;
   applyPendingAction: (action: PendingAction) => Promise<void>;
+  consumePendingAction: () => Promise<void>;
+  flushTabSession: () => void;
   clearNotice: () => void;
 };
 
 let activeAbort: AbortController | null = null;
 let syncChannel: BroadcastChannel | null = null;
 let syncInitialized = false;
+let initializePromise: Promise<void> | null = null;
+let pendingClaimPromise: Promise<void> | null = null;
+const seenPendingIds = new Set<string>();
+let tabSession: TabChatSession | null = null;
+let tabSessionTabId: number | null = null;
+let tabSessionSaveTimer: number | null = null;
+let tabSessionSaveChain: Promise<void> = Promise.resolve();
 
 function titleFromText(text: string): string {
   const normalized = text.replace(/\s+/g, " ").trim();
@@ -104,6 +124,59 @@ function contextMeta(pageContext: PageContext | null, selection: string): ChatMe
 }
 
 export const useChatStore = create<ChatState>((set, get) => {
+  const writeTabSession = () => {
+    if (!tabSession || tabSessionTabId === null) return;
+    const tabId = tabSessionTabId;
+    const snapshot = { ...tabSession };
+    tabSessionSaveChain = tabSessionSaveChain
+      .then(() => saveTabChatSession(tabId, snapshot))
+      .catch(() => undefined);
+  };
+
+  const scheduleTabSessionSave = (immediate = false) => {
+    if (!tabSession || tabSessionTabId === null) return;
+    if (tabSessionSaveTimer !== null) {
+      window.clearTimeout(tabSessionSaveTimer);
+      tabSessionSaveTimer = null;
+    }
+    if (immediate) {
+      writeTabSession();
+      return;
+    }
+    tabSessionSaveTimer = window.setTimeout(() => {
+      tabSessionSaveTimer = null;
+      writeTabSession();
+    }, 250);
+  };
+
+  const updateTabSession = (
+    patch: Partial<Omit<TabChatSession, "updatedAt">>,
+    immediate = false,
+  ) => {
+    if (!tabSession) return;
+    tabSession = {
+      ...tabSession,
+      ...patch,
+      updatedAt: Date.now(),
+    };
+    scheduleTabSessionSave(immediate);
+  };
+
+  const flushTabSession = () => {
+    if (!tabSession || tabSessionTabId === null) return;
+    if (tabSessionSaveTimer !== null) {
+      window.clearTimeout(tabSessionSaveTimer);
+      tabSessionSaveTimer = null;
+    }
+    writeTabSession();
+  };
+
+  const resetTabSession = (tabId: number | null) => {
+    tabSessionTabId = tabId;
+    tabSession = tabId === null ? null : createEmptyTabChatSession();
+    scheduleTabSessionSave(true);
+  };
+
   const ensureSync = () => {
     if (syncInitialized) return;
     syncInitialized = true;
@@ -155,6 +228,7 @@ export const useChatStore = create<ChatState>((set, get) => {
       conversationId: args.conversation.id,
       role: "assistant",
       content: "",
+      streamOwner: get().consumerId,
       status: "streaming",
       createdAt: now(),
     };
@@ -259,6 +333,7 @@ export const useChatStore = create<ChatState>((set, get) => {
         status: finalStatus,
         error: errorMessage,
         errorStatus,
+        streamOwner: undefined,
       });
       set((state) => ({
         messages: state.messages.map((message) =>
@@ -271,6 +346,7 @@ export const useChatStore = create<ChatState>((set, get) => {
                 status: finalStatus,
                 error: errorMessage,
                 errorStatus,
+                streamOwner: undefined,
               }
             : message,
         ),
@@ -310,6 +386,7 @@ export const useChatStore = create<ChatState>((set, get) => {
   return {
     surface: "sidepanel",
     sourceTabId: null,
+    consumerId: "",
     canReadPage: true,
     initialized: false,
     conversations: [],
@@ -326,22 +403,108 @@ export const useChatStore = create<ChatState>((set, get) => {
     notice: null,
     focusNonce: 0,
 
-    initialize: async ({ surface, sourceTabId = null }) => {
-      if (get().initialized) return;
-      ensureSync();
-      await useSettingsStore.getState().initialize();
-      await markStaleStreamingMessages();
-      const conversations = await listConversations();
-      set({
-        surface,
-        sourceTabId,
-        canReadPage: surface === "sidepanel" || sourceTabId !== null,
-        conversations,
-        initialized: true,
-      });
+    initialize: ({ surface, sourceTabId = null, consumerId }) => {
+      if (get().initialized) return Promise.resolve();
+      if (initializePromise) return initializePromise;
 
-      const pending = await takePendingAction();
-      if (pending) await get().applyPendingAction(pending);
+      const task = (async () => {
+        ensureSync();
+        const settingsStore = useSettingsStore.getState();
+        await settingsStore.initialize();
+        const tabScoped =
+          surface === "sidepanel" &&
+          settingsStore.settings.sidePanelFollowTab &&
+          sourceTabId !== null;
+
+        await markStaleStreamingMessages(consumerId);
+        const conversations = await listConversations();
+        let restoredSession: TabChatSession | null = null;
+        if (tabScoped && sourceTabId !== null) {
+          restoredSession = await getTabChatSession(sourceTabId);
+          tabSessionTabId = sourceTabId;
+          tabSession = restoredSession ?? createEmptyTabChatSession();
+        } else {
+          tabSessionTabId = null;
+          tabSession = null;
+        }
+
+        let activeConversationId: string | null = null;
+        let messages: ChatMessage[] = [];
+        let pageContextEnabled = restoredSession?.pageContextEnabled ?? false;
+        let sessionNeedsSave = false;
+
+        if (restoredSession?.activeConversationId) {
+          const conversation = await getConversation(
+            restoredSession.activeConversationId,
+          );
+          if (conversation) {
+            activeConversationId = conversation.id;
+            messages = await listMessages(conversation.id);
+            pageContextEnabled = conversation.pageContextEnabled;
+            if (tabSession) {
+              tabSession = {
+                ...tabSession,
+                pageContextEnabled,
+                updatedAt: Date.now(),
+              };
+            }
+
+            if (conversation.profileId) {
+              const profile = settingsStore.profiles.find(
+                (item) => item.id === conversation.profileId,
+              );
+              if (profile) {
+                const model =
+                  conversation.model &&
+                  getProfileModels(profile).includes(conversation.model)
+                    ? conversation.model
+                    : profile.model;
+                await settingsStore.setActiveModel(profile.id, model);
+              }
+            }
+            if (conversation.reasoning) {
+              await settingsStore.setReasoning(conversation.reasoning);
+            }
+          } else {
+            if (tabSession) {
+              tabSession = {
+                ...tabSession,
+                activeConversationId: null,
+                updatedAt: Date.now(),
+              };
+            }
+            sessionNeedsSave = true;
+          }
+        }
+
+        set({
+          surface,
+          sourceTabId,
+          consumerId,
+          canReadPage: surface === "sidepanel" || sourceTabId !== null,
+          conversations,
+          activeConversationId,
+          messages,
+          draft: restoredSession?.draft ?? "",
+          selection: restoredSession?.selection ?? "",
+          selectionAction: restoredSession?.selectionAction ?? null,
+          pageContextEnabled,
+          pageMeta: null,
+          pageContextError: null,
+          notice: null,
+          initialized: true,
+        });
+
+        if (sessionNeedsSave) scheduleTabSessionSave(true);
+        await get().consumePendingAction();
+        if (get().pageContextEnabled) void get().refreshPageMeta();
+      })();
+
+      initializePromise = task.catch((error) => {
+        initializePromise = null;
+        throw error;
+      });
+      return initializePromise;
     },
 
     refreshConversations: async () => {
@@ -367,6 +530,7 @@ export const useChatStore = create<ChatState>((set, get) => {
         pageContextError: null,
         notice: null,
       });
+      resetTabSession(tabSessionTabId);
     },
 
     selectConversation: async (id) => {
@@ -400,6 +564,15 @@ export const useChatStore = create<ChatState>((set, get) => {
       if (conversation.reasoning) {
         await settingsStore.setReasoning(conversation.reasoning);
       }
+      updateTabSession(
+        {
+          activeConversationId: id,
+          pageContextEnabled: conversation.pageContextEnabled,
+          selection: "",
+          selectionAction: null,
+        },
+        true,
+      );
       if (conversation.pageContextEnabled) void get().refreshPageMeta();
     },
 
@@ -418,21 +591,33 @@ export const useChatStore = create<ChatState>((set, get) => {
       set({ conversations: await listConversations() });
     },
 
-    setDraft: (draft) => set({ draft }),
+    setDraft: (draft) => {
+      set({ draft });
+      updateTabSession({ draft });
+    },
 
     setSelection: (selection, action = null) => {
+      const nextSelection = selection.slice(0, 4_000);
       set({
-        selection: selection.slice(0, 4_000),
+        selection: nextSelection,
         selectionAction: action,
         pageContextError: null,
       });
+      updateTabSession(
+        { selection: nextSelection, selectionAction: action },
+        true,
+      );
     },
 
-    clearSelection: () => set({ selection: "", selectionAction: null }),
+    clearSelection: () => {
+      set({ selection: "", selectionAction: null });
+      updateTabSession({ selection: "", selectionAction: null }, true);
+    },
 
     setPageContextEnabled: async (enabled) => {
       if (!enabled) {
         set({ pageContextEnabled: false, pageContextError: null });
+        updateTabSession({ pageContextEnabled: false }, true);
         const id = get().activeConversationId;
         if (id) await updateConversation(id, { pageContextEnabled: false });
         return;
@@ -445,6 +630,7 @@ export const useChatStore = create<ChatState>((set, get) => {
         const tabId = await getTargetTabId(get().sourceTabId);
         const meta = await getPageMetaFromTab(tabId);
         set({ pageContextEnabled: true, pageMeta: meta, pageContextError: null });
+        updateTabSession({ pageContextEnabled: true }, true);
         const id = get().activeConversationId;
         if (id) await updateConversation(id, { pageContextEnabled: true });
       } catch (error) {
@@ -454,6 +640,7 @@ export const useChatStore = create<ChatState>((set, get) => {
           pageContextError: noticeForPageError(error),
           notice: noticeForPageError(error),
         });
+        updateTabSession({ pageContextEnabled: false }, true);
       }
     },
 
@@ -525,6 +712,7 @@ export const useChatStore = create<ChatState>((set, get) => {
           pageContextEnabled: state.pageContextEnabled,
         });
         set({ activeConversationId: conversation.id, conversations: await listConversations() });
+        updateTabSession({ activeConversationId: conversation.id }, true);
       } else if (
         conversation.profileId !== profile.id ||
         conversation.model !== model ||
@@ -557,6 +745,10 @@ export const useChatStore = create<ChatState>((set, get) => {
         selectionAction: null,
         notice: null,
       });
+      updateTabSession(
+        { draft: "", selection: "", selectionAction: null },
+        true,
+      );
 
       await runAssistant({
         conversation,
@@ -638,25 +830,55 @@ export const useChatStore = create<ChatState>((set, get) => {
     applyPendingAction: async (action) => {
       const language = useSettingsStore.getState().settings.language;
       if (action.kind === "selection" && action.selection) {
+        const selection = action.selection.slice(0, 4_000);
+        const draft = selectionPrompt(action.action, language);
         set({
-          selection: action.selection.slice(0, 4_000),
+          selection,
           selectionAction: action.action,
-          draft: selectionPrompt(action.action, language),
+          draft,
           pageMeta: action.page,
           focusNonce: get().focusNonce + 1,
           notice: null,
         });
+        updateTabSession(
+          { selection, selectionAction: action.action, draft },
+          true,
+        );
       } else {
+        const draft = pagePrompt(language);
         set({
           pageContextEnabled: true,
           pageMeta: action.page,
-          draft: pagePrompt(language),
+          draft,
           focusNonce: get().focusNonce + 1,
           notice: null,
         });
+        updateTabSession({ pageContextEnabled: true, draft }, true);
         void get().refreshPageMeta();
       }
     },
+
+    consumePendingAction: async () => {
+      if (pendingClaimPromise) return pendingClaimPromise;
+      const consumerId = get().consumerId;
+
+      pendingClaimPromise = (async () => {
+        const action = await takePendingAction(consumerId);
+        if (!action || seenPendingIds.has(action.id)) return;
+        seenPendingIds.add(action.id);
+        await get().applyPendingAction(action);
+      })()
+        .catch((error) => {
+          console.warn("SideBuddy: unable to consume a pending action", error);
+        })
+        .finally(() => {
+          pendingClaimPromise = null;
+        });
+
+      return pendingClaimPromise;
+    },
+
+    flushTabSession,
 
     clearNotice: () => set({ notice: null }),
   };

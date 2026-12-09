@@ -34,11 +34,29 @@ test("loads the extension pages and content UI", async () => {
     const options = await context.newPage();
     await options.goto(`chrome-extension://${extensionId}/options.html`);
     await expect(options.getByText("SideBuddy settings").first()).toBeVisible();
+    await options.getByRole("tab", { name: "General" }).click();
+    await expect(
+      options.getByRole("switch", { name: "Sidebar per tab" }),
+    ).toHaveAttribute("aria-checked", "true");
+    await options.getByRole("tab", { name: "Models" }).click();
     await options.screenshot({ path: "test-results/options.png", fullPage: true });
 
     const page = await context.newPage();
     await page.goto("https://example.com");
     await expect(page.locator("sidebuddy-ui")).toHaveCount(1, { timeout: 15_000 });
+    const floatingButton = page.getByRole("button", { name: "Open in sidebar" });
+    const originalViewport = await page.evaluate(() => ({
+      width: window.innerWidth,
+      height: window.innerHeight,
+    }));
+    await expect
+      .poll(async () => (await floatingButton.boundingBox())?.x ?? -1)
+      .toBe(originalViewport.width - 44 - 18);
+    await page.setViewportSize({ width: 900, height: originalViewport.height });
+    await expect
+      .poll(async () => (await floatingButton.boundingBox())?.x ?? -1)
+      .toBe(900 - 44 - 18);
+    await page.setViewportSize(originalViewport);
     await page.evaluate(() => {
       const target = document.querySelector("p");
       if (!target) return;
@@ -87,6 +105,148 @@ test("loads the extension pages and content UI", async () => {
     expect(extracted?.ok).toBe(true);
     expect(extracted?.title).toBe("Example Domain");
     expect(extracted?.preview).toContain("This domain is for use");
+
+    const sourceA = await context.newPage();
+    await sourceA.goto("https://example.com");
+    await sourceA.bringToFront();
+    const tabA = await options.evaluate(async () => {
+      const [tab] = await chrome.tabs.query({
+        active: true,
+        currentWindow: true,
+      });
+      return tab?.id;
+    });
+    const sourceB = await context.newPage();
+    await sourceB.goto("https://example.com");
+    await sourceB.bringToFront();
+    const tabB = await options.evaluate(async () => {
+      const [tab] = await chrome.tabs.query({
+        active: true,
+        currentWindow: true,
+      });
+      return tab?.id;
+    });
+    expect(typeof tabA).toBe("number");
+    expect(typeof tabB).toBe("number");
+
+    await options.evaluate(
+      async ({ tabA, tabB }) => {
+        const timestamp = Date.now();
+        await chrome.storage.local.set({
+          [`tabSession:${tabA}`]: {
+            activeConversationId: null,
+            draft: "Draft A",
+            pageContextEnabled: false,
+            selection: "",
+            selectionAction: null,
+            updatedAt: timestamp,
+          },
+          [`tabSession:${tabB}`]: {
+            activeConversationId: null,
+            draft: "Draft B",
+            pageContextEnabled: false,
+            selection: "",
+            selectionAction: null,
+            updatedAt: timestamp,
+          },
+        });
+      },
+      { tabA, tabB },
+    );
+
+    const panelA = await context.newPage();
+    await panelA.goto(
+      `chrome-extension://${extensionId}/sidepanel.html?tabId=${tabA}`,
+    );
+    await expect(panelA.locator("textarea")).toHaveValue("Draft A");
+    const panelB = await context.newPage();
+    await panelB.goto(
+      `chrome-extension://${extensionId}/sidepanel.html?tabId=${tabB}`,
+    );
+    await expect(panelB.locator("textarea")).toHaveValue("Draft B");
+
+    await options.evaluate(
+      async ({ tabA }) => {
+        await chrome.storage.session.set({
+          [`pendingAction:sidepanel:tab:${tabA}`]: {
+            id: "pending-a",
+            tabId: tabA,
+            windowId: 1,
+            kind: "selection",
+            action: "ask",
+            selection: "selected from tab A",
+            page: { title: "Example Domain", url: "https://example.com/" },
+            createdAt: Date.now(),
+          },
+        });
+      },
+      { tabA },
+    );
+    await expect(panelA.locator("textarea")).not.toHaveValue("Draft A");
+    await expect(panelB.locator("textarea")).toHaveValue("Draft B");
+
+    const sidePanelOptions = await options.evaluate(async () => {
+      const [tab] = await chrome.tabs.query({
+        active: true,
+        currentWindow: true,
+      });
+      if (!tab?.id) return null;
+      const path = `sidepanel.html?tabId=${tab.id}`;
+      await chrome.sidePanel.setOptions({ tabId: tab.id, path, enabled: true });
+      return chrome.sidePanel.getOptions({ tabId: tab.id });
+    });
+    expect(sidePanelOptions?.enabled).toBe(true);
+    expect(sidePanelOptions?.path).toMatch(/^sidepanel\.html\?tabId=\d+$/);
+
+    await page.bringToFront();
+    const floatingTabId = await options.evaluate(async () => {
+      const [tab] = await chrome.tabs.query({
+        active: true,
+        currentWindow: true,
+      });
+      return tab?.id;
+    });
+    expect(typeof floatingTabId).toBe("number");
+    const fallbackPagePromise = context
+      .waitForEvent("page", { timeout: 2_000 })
+      .catch(() => null);
+    await page.getByRole("button", { name: "Open in sidebar" }).click();
+    const fallbackPage = await fallbackPagePromise;
+    expect(fallbackPage?.url() ?? "").not.toContain("/chat.html");
+    await expect
+      .poll(async () =>
+        options.evaluate(async () => {
+          const stored = await chrome.storage.session.get(
+            "sidePanelOpenState",
+          );
+          return (
+            (stored.sidePanelOpenState as { tabs?: number[] } | undefined)
+              ?.tabs ?? []
+          );
+        }),
+      )
+      .toContain(floatingTabId);
+
+    const closeFallbackPagePromise = context
+      .waitForEvent("page", { timeout: 2_000 })
+      .catch(() => null);
+    await page.getByRole("button", { name: "Open in sidebar" }).click();
+    const closeFallbackPage = await closeFallbackPagePromise;
+    expect(closeFallbackPage?.url() ?? "").not.toContain("/chat.html");
+    await expect
+      .poll(async () =>
+        options.evaluate(async () => {
+          const stored = await chrome.storage.session.get(
+            "sidePanelOpenState",
+          );
+          return (
+            (stored.sidePanelOpenState as { tabs?: number[] } | undefined)
+              ?.tabs ?? []
+          );
+        }),
+      )
+      .not.toContain(floatingTabId);
+
   } finally {
     await context.close();
     await rm(userDataDir, { recursive: true, force: true });

@@ -8,9 +8,12 @@ import {
   Settings,
 } from "lucide-react";
 import { toast } from "sonner";
-import { isPendingActionMessage } from "../lib/messages";
-import { clearPendingAction, takePendingAction } from "../lib/storage/pending";
+import { pendingActionStorageKey } from "../lib/storage/pending";
 import { openSettingsPage } from "../lib/open-settings";
+import {
+  openPreparedSidePanelForTab,
+  openSidePanelForTab,
+} from "../lib/sidepanel";
 import { useChatStore } from "../stores/chat";
 import { useSettingsStore } from "../stores/settings";
 import { BrandMark } from "../components/ui/brand-mark";
@@ -25,9 +28,11 @@ import { MessageItem } from "../components/chat/MessageItem";
 export function ChatApp({
   surface,
   sourceTabId = null,
+  consumerId,
 }: {
   surface: "sidepanel" | "chat";
   sourceTabId?: number | null;
+  consumerId: string;
 }) {
   const { t } = useTranslation();
   const initialized = useChatStore((state) => state.initialized);
@@ -39,14 +44,14 @@ export function ChatApp({
   const clearNotice = useChatStore((state) => state.clearNotice);
   const newConversation = useChatStore((state) => state.newConversation);
   const retry = useChatStore((state) => state.retry);
-  const applyPendingAction = useChatStore((state) => state.applyPendingAction);
+  const consumePendingAction = useChatStore((state) => state.consumePendingAction);
+  const flushTabSession = useChatStore((state) => state.flushTabSession);
   const refreshProfiles = useSettingsStore((state) => state.refreshProfiles);
   const refreshPrompts = useSettingsStore((state) => state.refreshPrompts);
   const [historyOpen, setHistoryOpen] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const atBottomRef = useRef(true);
   const previousCountRef = useRef(0);
-  const seenPendingRef = useRef(new Set<string>());
 
   const title =
     conversations.find((conversation) => conversation.id === activeConversationId)?.title ??
@@ -54,8 +59,8 @@ export function ChatApp({
   const lastContent = messages.at(-1)?.content ?? "";
 
   useEffect(() => {
-    void initialize({ surface, sourceTabId });
-  }, [initialize, sourceTabId, surface]);
+    void initialize({ surface, sourceTabId, consumerId });
+  }, [consumerId, initialize, sourceTabId, surface]);
 
   useEffect(() => {
     if (!notice) return;
@@ -64,13 +69,6 @@ export function ChatApp({
   }, [clearNotice, notice, t]);
 
   useEffect(() => {
-    const onMessage = (message: unknown) => {
-      if (!isPendingActionMessage(message)) return;
-      if (seenPendingRef.current.has(message.payload.id)) return;
-      seenPendingRef.current.add(message.payload.id);
-      void applyPendingAction(message.payload);
-      void clearPendingAction();
-    };
     const onStorageChange = (
       changes: Record<string, chrome.storage.StorageChange>,
       areaName: string,
@@ -79,21 +77,32 @@ export function ChatApp({
         if (changes.profiles || changes.settings) void refreshProfiles();
         if (changes.customPrompts) void refreshPrompts();
       }
-      if (areaName === "session" && changes.pendingAction?.newValue) {
-        void takePendingAction().then((action) => {
-          if (!action || seenPendingRef.current.has(action.id)) return;
-          seenPendingRef.current.add(action.id);
-          void applyPendingAction(action);
-        });
+      if (
+        areaName === "session" &&
+        changes[pendingActionStorageKey(consumerId)]?.newValue
+      ) {
+        void consumePendingAction();
       }
     };
-    chrome.runtime.onMessage.addListener(onMessage);
     chrome.storage.onChanged.addListener(onStorageChange);
     return () => {
-      chrome.runtime.onMessage.removeListener(onMessage);
       chrome.storage.onChanged.removeListener(onStorageChange);
     };
-  }, [applyPendingAction, refreshProfiles, refreshPrompts]);
+  }, [consumePendingAction, consumerId, refreshProfiles, refreshPrompts]);
+
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") flushTabSession();
+    };
+    const onPageHide = () => flushTabSession();
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("pagehide", onPageHide);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("pagehide", onPageHide);
+      flushTabSession();
+    };
+  }, [flushTabSession]);
 
   useEffect(() => {
     const element = scrollRef.current;
@@ -109,6 +118,10 @@ export function ChatApp({
     void openSettingsPage();
   };
 
+  const resolveTargetTabId = async () =>
+    sourceTabId ??
+    (await chrome.tabs.query({ active: true, currentWindow: true }))[0]?.id;
+
   const openFullPage = async () => {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     const suffix = tab?.id ? `?sourceTabId=${tab.id}` : "";
@@ -117,9 +130,14 @@ export function ChatApp({
 
   const openSidebar = async () => {
     try {
-      const window = await chrome.windows.getCurrent();
-      if (!window.id) throw new Error("No window");
-      await chrome.sidePanel.open({ windowId: window.id });
+      const targetTabId = await resolveTargetTabId();
+      if (!targetTabId) throw new Error("No target tab");
+      try {
+        await openPreparedSidePanelForTab(targetTabId);
+      } catch {
+        await openSidePanelForTab(targetTabId);
+      }
+      if (sourceTabId) await chrome.tabs.update(sourceTabId, { active: true });
     } catch {
       toast.error(t("errors.requestFailed"));
     }

@@ -133,16 +133,23 @@ export async function clearAllConversations(): Promise<void> {
   broadcastSync({ type: "conversations-changed" });
 }
 
-export async function markStaleStreamingMessages(): Promise<void> {
+export async function markStaleStreamingMessages(
+  streamOwner?: string,
+): Promise<void> {
   const db = await getDb();
   const messages = await db.getAll("messages");
-  const stale = messages.filter((message) => message.status === "streaming");
+  const stale = messages.filter(
+    (message) =>
+      message.status === "streaming" &&
+      (streamOwner === undefined || message.streamOwner === streamOwner),
+  );
   await Promise.all(
     stale.map((message) =>
       db.put("messages", {
         ...message,
         status: "stopped",
         error: "Interrupted before completion",
+        streamOwner: undefined,
       }),
     ),
   );

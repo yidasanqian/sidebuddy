@@ -152,6 +152,10 @@ export const resources = {
         floatingBallHint: "Drag it anywhere. Click it to open the sidebar.",
         selectionToolbar: "Selection toolbar",
         selectionToolbarHint: "Select text on a page to ask, translate, summarize, rewrite or explain.",
+        sidePanelFollowTab: "Sidebar per tab",
+        sidePanelFollowTabHint:
+          "Show the sidebar only on the tab where it was opened and restore that tab's chat when you return. Turning this off reloads the extension and keeps one shared sidebar across tabs.",
+        reloadingSidePanelMode: "Reloading the extension to apply the sidebar setting…",
         maxPageChars: "Page context limit",
         maxPageCharsHint: "Characters extracted from the current page. Default 20,000.",
         shortcut: "Sidebar shortcut",
@@ -356,6 +360,10 @@ export const resources = {
         floatingBallHint: "可拖动到任意位置，点击打开边栏。",
         selectionToolbar: "划词工具栏",
         selectionToolbarHint: "选中网页文字后可提问、翻译、总结、改写或解释。",
+        sidePanelFollowTab: "边栏跟随标签页",
+        sidePanelFollowTabHint:
+          "边栏只在打开它的标签页显示，切回时恢复该标签页的对话。关闭会重新加载扩展，并恢复跨标签页共享的单一侧边栏。",
+        reloadingSidePanelMode: "正在重新加载扩展以应用边栏设置…",
         maxPageChars: "页面上下文上限",
         maxPageCharsHint: "从当前网页提取的最大字符数，默认 20,000。",
         shortcut: "边栏快捷键",

@@ -1,4 +1,4 @@
-import type { PageContext, PendingAction, SelectionAction } from "../types/chat";
+import type { PageContext, SelectionAction } from "../types/chat";
 
 export type PageMeta = {
   title: string;
@@ -26,6 +26,11 @@ export type GetPageMetaMessage = {
   type: "GET_PAGE_META";
 };
 
+export type OpenChatWindowMessage = {
+  type: "OPEN_CHAT_WINDOW";
+  sourceTabId: number | null;
+};
+
 export type PageContextResponse =
   | { ok: true; context: PageContext }
   | { ok: false; error: string };
@@ -34,10 +39,6 @@ export type PageMetaResponse = { ok: true; meta: PageMeta } | { ok: false; error
 
 export type ContentToBackgroundMessage = OpenWithSelectionMessage | OpenWithPageMessage;
 export type UiToContentMessage = ExtractPageMessage | GetPageMetaMessage;
-export type BackgroundToUiMessage = {
-  type: "PENDING_ACTION";
-  payload: PendingAction;
-};
 
 export function isOpenWithSelectionMessage(value: unknown): value is OpenWithSelectionMessage {
   return (
@@ -75,12 +76,14 @@ export function isGetPageMetaMessage(value: unknown): value is GetPageMetaMessag
   );
 }
 
-export function isPendingActionMessage(value: unknown): value is BackgroundToUiMessage {
+export function isOpenChatWindowMessage(
+  value: unknown,
+): value is OpenChatWindowMessage {
   return (
     typeof value === "object" &&
     value !== null &&
     "type" in value &&
-    (value as { type: unknown }).type === "PENDING_ACTION"
+    (value as { type: unknown }).type === "OPEN_CHAT_WINDOW"
   );
 }
 

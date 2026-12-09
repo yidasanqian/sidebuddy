@@ -1,18 +1,130 @@
 import { createId } from "../src/lib/utils";
-import { setPendingAction } from "../src/lib/storage/pending";
+import { STORAGE_KEYS } from "../src/lib/constants";
+import {
+  clearPendingAction,
+  clearPendingActionsForTab,
+  setPendingAction,
+} from "../src/lib/storage/pending";
+import { markStaleStreamingMessages } from "../src/lib/storage/conversations";
+import { getSettings } from "../src/lib/storage/settings";
+import {
+  chatConsumerId,
+  configureSidePanelMode,
+  openPreparedSidePanelForTab,
+  openSidePanelForTab,
+  prepareSidePanelForTab,
+  sidePanelConsumerIdForTab,
+  supportsProgrammaticSidePanelOpen,
+  supportsSidePanelClose,
+} from "../src/lib/sidepanel";
+import {
+  clearTabChatSessions,
+  deleteTabChatSession,
+  migrateTabChatSession,
+} from "../src/lib/storage/tabSessions";
 import {
   isOpenWithPageMessage,
   isOpenWithSelectionMessage,
-  type BackgroundToUiMessage,
 } from "../src/lib/messages";
 import type { PendingAction, SelectionAction } from "../src/types/chat";
 
 const SELECTION_MENU = "sidebuddy-selection";
 const PAGE_MENU = "sidebuddy-page";
+let followTabMode: boolean | null = null;
+let openPanelTabs = new Set<number>();
+let openPanelWindows = new Set<number>();
+let openStateLoaded = false;
+let openStatePromise: Promise<void> | null = null;
+let openStateSave: Promise<void> = Promise.resolve();
 
-async function configureSidePanel(): Promise<void> {
+async function ensureOpenStateLoaded(): Promise<void> {
+  if (openStateLoaded) return;
+  if (!openStatePromise) {
+    openStatePromise = chrome.storage.session
+      .get(STORAGE_KEYS.sidePanelOpenState)
+      .then((stored) => {
+        const state = stored[STORAGE_KEYS.sidePanelOpenState] as
+          | { tabs?: unknown; windows?: unknown }
+          | undefined;
+        if (Array.isArray(state?.tabs)) {
+          openPanelTabs = new Set(
+            state.tabs.filter(
+              (tabId): tabId is number =>
+                typeof tabId === "number" && Number.isInteger(tabId),
+            ),
+          );
+        }
+        if (Array.isArray(state?.windows)) {
+          openPanelWindows = new Set(
+            state.windows.filter(
+              (windowId): windowId is number =>
+                typeof windowId === "number" && Number.isInteger(windowId),
+            ),
+          );
+        }
+        openStateLoaded = true;
+      })
+      .catch(() => {
+        openStateLoaded = true;
+      });
+  }
+  await openStatePromise;
+}
+
+function persistOpenState(): void {
+  const state = {
+    tabs: [...openPanelTabs],
+    windows: [...openPanelWindows],
+  };
+  openStateSave = openStateSave
+    .then(() =>
+      chrome.storage.session.set({
+        [STORAGE_KEYS.sidePanelOpenState]: state,
+      }),
+    )
+    .catch(() => undefined);
+}
+
+function markPanelOpened(tabId: number | null, windowId: number): void {
+  if (tabId === null) {
+    openPanelWindows.add(windowId);
+  } else {
+    openPanelTabs.add(tabId);
+  }
+  persistOpenState();
+}
+
+function markPanelClosed(tabId: number | null, windowId: number): void {
+  if (tabId === null) {
+    openPanelWindows.delete(windowId);
+  } else {
+    openPanelTabs.delete(tabId);
+  }
+  persistOpenState();
+}
+
+async function resolveFollowTabMode(): Promise<boolean> {
+  if (followTabMode === null) {
+    followTabMode = (await getSettings()).sidePanelFollowTab;
+  }
+  return followTabMode;
+}
+
+async function prepareAllTabsForSidePanel(): Promise<void> {
+  const tabs = await chrome.tabs.query({});
+  await Promise.allSettled(
+    tabs.map((tab) =>
+      tab.id === undefined
+        ? Promise.resolve()
+        : prepareSidePanelForTab(tab.id, true),
+    ),
+  );
+}
+
+async function configureSidePanel(closeGlobalPanel = false): Promise<void> {
   try {
-    await chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
+    followTabMode = await configureSidePanelMode(closeGlobalPanel);
+    if (followTabMode) await prepareAllTabsForSidePanel();
   } catch (error) {
     console.warn("SideBuddy: unable to configure the side panel", error);
   }
@@ -51,28 +163,99 @@ function createMenus(): void {
   });
 }
 
-function openChatFallback(tabId: number): Promise<chrome.tabs.Tab> {
+function openChatFallback(
+  tabId: number,
+  consumerId?: string,
+): Promise<chrome.tabs.Tab> {
+  const params = new URLSearchParams({ sourceTabId: String(tabId) });
+  if (consumerId) params.set("consumerId", consumerId);
   return chrome.tabs.create({
-    url: chrome.runtime.getURL(`chat.html?sourceTabId=${tabId}`),
+    url: chrome.runtime.getURL(`chat.html?${params.toString()}`),
   });
 }
 
-async function openSidebar(tabId: number): Promise<void> {
+async function trackOpenedPanel(
+  tabId: number,
+  windowId: number,
+): Promise<void> {
+  await ensureOpenStateLoaded();
+  const followTab = await resolveFollowTabMode();
+  markPanelOpened(followTab ? tabId : null, windowId);
+}
+
+async function openSidebar(
+  tabId: number,
+  windowId: number,
+): Promise<boolean> {
   try {
-    await chrome.sidePanel.open({ tabId });
+    await openPreparedSidePanelForTab(tabId);
+    await trackOpenedPanel(tabId, windowId);
+    return true;
   } catch {
-    await openChatFallback(tabId);
+    try {
+      await openSidePanelForTab(tabId);
+      await trackOpenedPanel(tabId, windowId);
+      return true;
+    } catch {
+      return false;
+    }
   }
 }
 
-async function broadcastPending(action: PendingAction): Promise<void> {
-  await setPendingAction(action);
-  const message: BackgroundToUiMessage = { type: "PENDING_ACTION", payload: action };
-  try {
-    await chrome.runtime.sendMessage(message);
-  } catch {
-    // The side panel may not be open yet. It will read the session value on mount.
+async function openSidebarWithFallback(
+  tabId: number,
+  windowId: number,
+): Promise<void> {
+  if (await openSidebar(tabId, windowId)) return;
+  await openChatFallback(tabId);
+}
+
+async function toggleSidebarWithFallback(
+  tabId: number,
+  windowId: number,
+): Promise<void> {
+  const followTab = followTabMode;
+
+  if (openStateLoaded && supportsSidePanelClose()) {
+    if (followTab !== false && openPanelTabs.has(tabId)) {
+      markPanelClosed(tabId, windowId);
+      void chrome.sidePanel.close({ tabId }).catch(() => undefined);
+      return;
+    } else if (followTab !== true && openPanelWindows.has(windowId)) {
+      markPanelClosed(null, windowId);
+      void chrome.sidePanel.close({ windowId }).catch(() => undefined);
+      return;
+    }
   }
+
+  await openSidebarWithFallback(tabId, windowId);
+}
+
+async function openWithPending(
+  tab: chrome.tabs.Tab,
+  action: PendingAction,
+): Promise<void> {
+  if (tab.id === undefined) return;
+
+  let consumerId: string | null = null;
+  try {
+    const settings = await getSettings();
+    consumerId = sidePanelConsumerIdForTab(
+      tab.id,
+      tab.windowId,
+      settings,
+    );
+    await setPendingAction(consumerId, action);
+    if (await openSidebar(tab.id, tab.windowId)) return;
+    await clearPendingAction(consumerId);
+  } catch (error) {
+    if (consumerId) await clearPendingAction(consumerId).catch(() => undefined);
+    console.warn("SideBuddy: unable to open the side panel", error);
+  }
+
+  const fallbackConsumerId = chatConsumerId(createId());
+  await setPendingAction(fallbackConsumerId, action);
+  await openChatFallback(tab.id, fallbackConsumerId);
 }
 
 async function createPendingFromTab(
@@ -99,18 +282,27 @@ async function createPendingFromTab(
   };
 }
 
-async function openWithPending(tab: chrome.tabs.Tab, action: PendingAction): Promise<void> {
-  await broadcastPending(action);
-  if (tab.id !== undefined) await openSidebar(tab.id);
-}
-
 export default defineBackground(() => {
   void configureSidePanel();
+  void ensureOpenStateLoaded();
+
+  chrome.sidePanel.onOpened?.addListener((info) => {
+    void ensureOpenStateLoaded().then(() => {
+      markPanelOpened(info.tabId ?? null, info.windowId);
+    });
+  });
+  chrome.sidePanel.onClosed?.addListener((info) => {
+    void ensureOpenStateLoaded().then(() => {
+      markPanelClosed(info.tabId ?? null, info.windowId);
+    });
+  });
 
   chrome.runtime.onInstalled.addListener((details) => {
     createMenus();
     void configureSidePanel();
+    void markStaleStreamingMessages();
     if (details.reason === "install") {
+      void clearTabChatSessions();
       void chrome.tabs.create({ url: chrome.runtime.getURL("options.html") });
     }
   });
@@ -118,13 +310,34 @@ export default defineBackground(() => {
   chrome.runtime.onStartup.addListener(() => {
     void configureSidePanel();
     createMenus();
+    void clearTabChatSessions();
+    void markStaleStreamingMessages();
   });
 
   chrome.commands.onCommand.addListener((command) => {
     if (command !== "open-sidebar") return;
     void chrome.tabs.query({ active: true, currentWindow: true }).then(async ([tab]) => {
-      if (tab?.id !== undefined) await openSidebar(tab.id);
+      if (tab?.id !== undefined) {
+        await toggleSidebarWithFallback(tab.id, tab.windowId);
+      }
     });
+  });
+
+  chrome.action.onClicked.addListener((tab) => {
+    if (tab.id === undefined || !supportsProgrammaticSidePanelOpen()) return;
+    void toggleSidebarWithFallback(tab.id, tab.windowId);
+  });
+
+  chrome.tabs.onCreated.addListener((tab) => {
+    if (tab.id !== undefined && followTabMode === true) {
+      void prepareSidePanelForTab(tab.id, true);
+    }
+  });
+
+  chrome.tabs.onActivated.addListener(({ tabId }) => {
+    if (followTabMode === true) {
+      void prepareSidePanelForTab(tabId, true);
+    }
   });
 
   chrome.contextMenus.onClicked.addListener((info, tab) => {
@@ -176,8 +389,50 @@ export default defineBackground(() => {
     if (isOpenWithPageMessage(message)) {
       const tab = sender.tab;
       if (!tab || tab.id === undefined) return;
-      void openSidebar(tab.id);
+      void toggleSidebarWithFallback(tab.id, tab.windowId);
     }
+  });
+
+  chrome.tabs.onRemoved.addListener((tabId) => {
+    void ensureOpenStateLoaded().then(() => {
+      if (openPanelTabs.delete(tabId)) persistOpenState();
+    });
+    void deleteTabChatSession(tabId);
+    void clearPendingActionsForTab(tabId);
+    void markStaleStreamingMessages(`sidepanel:tab:${tabId}`);
+    void markStaleStreamingMessages(`chat:tab:${tabId}`);
+  });
+
+  chrome.tabs.onReplaced.addListener((addedTabId, removedTabId) => {
+    void ensureOpenStateLoaded().then(() => {
+      if (openPanelTabs.delete(removedTabId)) persistOpenState();
+    });
+    void migrateTabChatSession(removedTabId, addedTabId);
+    void clearPendingActionsForTab(removedTabId);
+    void markStaleStreamingMessages(`sidepanel:tab:${removedTabId}`);
+    void markStaleStreamingMessages(`chat:tab:${removedTabId}`);
+    if (followTabMode === true) {
+      void prepareSidePanelForTab(addedTabId, true);
+    }
+  });
+
+  chrome.storage.onChanged.addListener((changes, areaName) => {
+    if (areaName !== "local" || !changes.settings) return;
+    const previous = changes.settings.oldValue as
+      | { sidePanelFollowTab?: boolean }
+      | undefined;
+    const next = changes.settings.newValue as
+      | { sidePanelFollowTab?: boolean }
+      | undefined;
+    if (previous?.sidePanelFollowTab !== next?.sidePanelFollowTab) {
+      void configureSidePanel(true);
+    }
+  });
+
+  chrome.windows.onRemoved.addListener((windowId) => {
+    void ensureOpenStateLoaded().then(() => {
+      if (openPanelWindows.delete(windowId)) persistOpenState();
+    });
   });
 });
 

@@ -5,12 +5,14 @@ export const DEFAULT_MAX_PAGE_CHARS = 20_000;
 export const MAX_SELECTION_CHARS = 4_000;
 export const MAX_REQUEST_CHARS = 80_000;
 export const SESSION_TIMEOUT_MS = 180_000;
+export const PENDING_ACTION_TTL_MS = 10 * 60_000;
 
 export const DEFAULT_SETTINGS: AppSettings = {
   language: "en",
   theme: "system",
   floatingBallEnabled: true,
   selectionToolbarEnabled: true,
+  sidePanelFollowTab: true,
   maxPageChars: DEFAULT_MAX_PAGE_CHARS,
   activeProfileId: null,
   activeModel: null,
@@ -24,6 +26,10 @@ export const STORAGE_KEYS = {
   secretsLocal: "secrets.local",
   secretsSession: "secrets.session",
   pendingAction: "pendingAction",
+  tabSession: "tabSession",
+  sidePanelOpenState: "sidePanelOpenState",
+  chatWindowBounds: "chatWindowBounds",
+  chatWindowIds: "chatWindowIds",
   floatingPosition: "floatingPosition",
 } as const;
 
