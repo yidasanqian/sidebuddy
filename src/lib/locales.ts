@@ -148,8 +148,9 @@ export const resources = {
         themeSystem: "System",
         themeLight: "Light",
         themeDark: "Dark",
-        floatingBall: "Floating buddy on web pages",
-        floatingBallHint: "Drag it anywhere. Click it to open the sidebar.",
+        floatingBall: "Side tab launcher",
+        floatingBallHint:
+          "Docked to the window edge by default. Drag to change its height or side; it always snaps back. Click to open the sidebar.",
         selectionToolbar: "Selection toolbar",
         selectionToolbarHint: "Select text on a page to ask, translate, summarize, rewrite or explain.",
         sidePanelFollowTab: "Sidebar per tab",
@@ -356,8 +357,9 @@ export const resources = {
         themeSystem: "跟随系统",
         themeLight: "浅色",
         themeDark: "深色",
-        floatingBall: "网页浮动球",
-        floatingBallHint: "可拖动到任意位置，点击打开边栏。",
+        floatingBall: "网页侧边入口",
+        floatingBallHint:
+          "默认吸附在窗口边缘，可拖动调整高度或切换左右，松手后自动贴边；点击打开边栏。",
         selectionToolbar: "划词工具栏",
         selectionToolbarHint: "选中网页文字后可提问、翻译、总结、改写或解释。",
         sidePanelFollowTab: "边栏跟随标签页",

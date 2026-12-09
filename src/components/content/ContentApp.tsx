@@ -7,18 +7,21 @@ import {
 import { useTranslation } from "react-i18next";
 import { Grip } from "lucide-react";
 import i18n from "../../lib/i18n";
+import { STORAGE_KEYS } from "../../lib/constants";
+import {
+  DEFAULT_LAUNCHER_GEOMETRY,
+  clampLauncherTop,
+  defaultLauncherPosition,
+  launcherRect,
+  normalizeLauncherPosition,
+  sideForClientX,
+  type LauncherPosition,
+} from "../../lib/launcher";
 import { getSettings } from "../../lib/storage/settings";
 import { BrandMark } from "../ui/brand-mark";
 import type { AppSettings, SelectionAction } from "../../types/chat";
 
-const BALL_SIZE = 44;
-const EDGE_GAP = 18;
-const SNAP_DISTANCE = 28;
-const POSITION_KEY = "floatingPosition";
-
 type Position = { left: number; top: number };
-type DockSide = "left" | "right" | null;
-type StoredFloatingPosition = Position & { dock?: DockSide };
 type SelectionState = {
   text: string;
   left: number;
@@ -26,33 +29,10 @@ type SelectionState = {
   placement: "above" | "below";
 };
 
-function clampPosition(position: Position): Position {
-  return {
-    left: Math.min(Math.max(8, position.left), Math.max(8, window.innerWidth - BALL_SIZE - 8)),
-    top: Math.min(Math.max(8, position.top), Math.max(8, window.innerHeight - BALL_SIZE - 8)),
-  };
-}
-
-function dockPosition(side: Exclude<DockSide, null>, top: number): Position {
-  return clampPosition({
-    left: side === "right" ? window.innerWidth - BALL_SIZE - EDGE_GAP : EDGE_GAP,
-    top,
+function saveLauncherPosition(position: LauncherPosition): void {
+  void chrome.storage.local.set({
+    [STORAGE_KEYS.floatingPosition]: position,
   });
-}
-
-function detectDock(position: Position): Exclude<DockSide, null> | null {
-  if (position.left <= SNAP_DISTANCE) return "left";
-  if (window.innerWidth - BALL_SIZE - position.left <= SNAP_DISTANCE) return "right";
-  return null;
-}
-
-function defaultPosition(): Position {
-  return dockPosition("right", window.innerHeight - 128);
-}
-
-function saveFloatingPosition(position: Position, dock: DockSide): void {
-  const value: StoredFloatingPosition = { ...position, dock };
-  void chrome.storage.local.set({ [POSITION_KEY]: value });
 }
 
 function SelectionToolbar({
@@ -114,11 +94,12 @@ function SelectionToolbar({
   );
 }
 
-function FloatingBuddy({ onOpen }: { onOpen: () => void }) {
+function DockLauncher({ onOpen }: { onOpen: () => void }) {
   const { t } = useTranslation();
-  const [position, setPosition] = useState<Position>(() => defaultPosition());
-  const [dock, setDock] = useState<DockSide>("right");
-  const positionRef = useRef(position);
+  const [position, setPosition] = useState<LauncherPosition>(() =>
+    defaultLauncherPosition(window.innerHeight),
+  );
+  const [dragPosition, setDragPosition] = useState<Position | null>(null);
   const dragRef = useRef<{
     pointerId: number;
     startX: number;
@@ -128,30 +109,20 @@ function FloatingBuddy({ onOpen }: { onOpen: () => void }) {
     moved: boolean;
   } | null>(null);
 
-  const updatePosition = (next: Position) => {
-    positionRef.current = next;
-    setPosition(next);
-  };
-
   useEffect(() => {
     let active = true;
-    void chrome.storage.local.get(POSITION_KEY).then((stored) => {
-      if (!active) return;
-      const value = stored[POSITION_KEY] as StoredFloatingPosition | undefined;
-      if (value && Number.isFinite(value.left) && Number.isFinite(value.top)) {
-        const storedDock: DockSide =
-          value.dock === "left" || value.dock === "right" || value.dock === null
-            ? value.dock
-            : "right";
-        const next =
-          storedDock === null
-            ? clampPosition(value)
-            : dockPosition(storedDock, value.top);
-        positionRef.current = next;
-        setDock(storedDock);
-        setPosition(next);
-      }
-    });
+    void chrome.storage.local
+      .get(STORAGE_KEYS.floatingPosition)
+      .then((stored) => {
+        if (!active) return;
+        setPosition(
+          normalizeLauncherPosition(
+            stored[STORAGE_KEYS.floatingPosition],
+            window.innerWidth,
+            window.innerHeight,
+          ),
+        );
+      });
     return () => {
       active = false;
     };
@@ -159,31 +130,28 @@ function FloatingBuddy({ onOpen }: { onOpen: () => void }) {
 
   useEffect(() => {
     const onResize = () =>
-      setPosition((current) => {
-        const next =
-          dock === null
-            ? clampPosition(current)
-            : dockPosition(dock, current.top);
-        positionRef.current = next;
-        return next;
-      });
+      setPosition((current) => ({
+        side: current.side,
+        top: clampLauncherTop(current.top, window.innerHeight),
+      }));
     window.addEventListener("resize", onResize);
     window.visualViewport?.addEventListener("resize", onResize);
     return () => {
       window.removeEventListener("resize", onResize);
       window.visualViewport?.removeEventListener("resize", onResize);
     };
-  }, [dock]);
+  }, []);
 
   const onPointerDown = (event: ReactPointerEvent<HTMLButtonElement>) => {
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
+    const rect = event.currentTarget.getBoundingClientRect();
     dragRef.current = {
       pointerId: event.pointerId,
       startX: event.clientX,
       startY: event.clientY,
-      startLeft: positionRef.current.left,
-      startTop: positionRef.current.top,
+      startLeft: rect.left,
+      startTop: rect.top,
       moved: false,
     };
   };
@@ -195,10 +163,16 @@ function FloatingBuddy({ onOpen }: { onOpen: () => void }) {
     const dy = event.clientY - drag.startY;
     if (Math.abs(dx) > 3 || Math.abs(dy) > 3) drag.moved = true;
     if (!drag.moved) return;
-    if (dock !== null) setDock(null);
-    updatePosition(
-      clampPosition({ left: drag.startLeft + dx, top: drag.startTop + dy }),
+    const geometry = DEFAULT_LAUNCHER_GEOMETRY;
+    const maxLeft = Math.max(0, window.innerWidth - geometry.width);
+    const maxTop = Math.max(
+      geometry.margin,
+      window.innerHeight - geometry.height - geometry.margin,
     );
+    setDragPosition({
+      left: Math.min(Math.max(0, drag.startLeft + dx), maxLeft),
+      top: Math.min(Math.max(geometry.margin, drag.startTop + dy), maxTop),
+    });
   };
 
   const finishDrag = (event: ReactPointerEvent<HTMLButtonElement>) => {
@@ -206,47 +180,80 @@ function FloatingBuddy({ onOpen }: { onOpen: () => void }) {
     if (!drag || drag.pointerId !== event.pointerId) return;
     dragRef.current = null;
     if (drag.moved) {
-      const current = positionRef.current;
-      const nextDock = detectDock(current);
-      const nextPosition =
-        nextDock === null
-          ? clampPosition(current)
-          : dockPosition(nextDock, current.top);
-      setDock(nextDock);
-      updatePosition(nextPosition);
-      saveFloatingPosition(nextPosition, nextDock);
+      const next: LauncherPosition = {
+        side: sideForClientX(event.clientX, window.innerWidth),
+        top: clampLauncherTop(
+          event.clientY - DEFAULT_LAUNCHER_GEOMETRY.height / 2,
+          window.innerHeight,
+        ),
+      };
+      setDragPosition(null);
+      setPosition(next);
+      saveLauncherPosition(next);
     } else {
+      setDragPosition(null);
       onOpen();
     }
   };
 
+  const rect =
+    dragPosition ??
+    launcherRect(position, window.innerWidth, window.innerHeight);
+  const docked = dragPosition === null;
+  const visibleSide = docked
+    ? position.side
+    : sideForClientX(
+        rect.left + DEFAULT_LAUNCHER_GEOMETRY.width / 2,
+        window.innerWidth,
+      );
+  let edgeStyle: { left?: number; right?: number };
+  if (dragPosition) {
+    edgeStyle = { left: rect.left };
+  } else if (position.side === "left") {
+    edgeStyle = { left: 0 };
+  } else {
+    edgeStyle = { right: 0 };
+  }
+  let borderRadius: string | number = 16;
+  if (docked) {
+    borderRadius =
+      visibleSide === "right" ? "18px 0 0 18px" : "0 18px 18px 0";
+  }
+  const borderLeftWidth = docked && visibleSide === "left" ? 0 : 1;
+  const borderRightWidth = docked && visibleSide === "right" ? 0 : 1;
+
   return (
     <button
+      data-sidebuddy-launcher
+      data-dock-side={docked ? position.side : undefined}
       type="button"
       title={t("openSidebar")}
       aria-label={t("openSidebar")}
-      className="fixed z-[2147483646] grid touch-none select-none place-items-center overflow-hidden rounded-full border border-white/60 bg-buddy-600 p-0 shadow-lg shadow-buddy-950/20 transition hover:scale-105 hover:bg-buddy-700 active:scale-95"
+      className="fixed z-[2147483646] grid touch-none select-none place-items-center overflow-hidden border border-white/60 bg-buddy-600 p-0 shadow-lg shadow-buddy-950/25 transition-colors hover:bg-buddy-700 active:translate-y-px"
       style={{
         position: "fixed",
-        left: position.left,
-        top: position.top,
+        ...edgeStyle,
+        top: rect.top,
         zIndex: 2147483646,
         display: "grid",
         placeItems: "center",
-        width: BALL_SIZE,
-        height: BALL_SIZE,
-        borderRadius: BALL_SIZE,
-        cursor: "grab",
+        width: DEFAULT_LAUNCHER_GEOMETRY.width,
+        height: DEFAULT_LAUNCHER_GEOMETRY.height,
+        borderRadius,
+        borderLeftWidth,
+        borderRightWidth,
+        cursor: dragPosition ? "grabbing" : "grab",
       }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={finishDrag}
       onPointerCancel={() => {
         dragRef.current = null;
+        setDragPosition(null);
       }}
     >
-      <Grip className="absolute right-0.5 top-0.5 size-2.5 opacity-50" />
-      <BrandMark className="size-11" />
+      <Grip className="absolute left-1/2 top-1 size-3 -translate-x-1/2 opacity-60" />
+      <BrandMark className="size-10" />
     </button>
   );
 }
@@ -341,7 +348,7 @@ export function ContentApp() {
   return (
     <>
       {settings.floatingBallEnabled ? (
-        <FloatingBuddy
+        <DockLauncher
           onOpen={() => {
             void chrome.runtime.sendMessage({
               type: "OPEN_WITH_PAGE",
