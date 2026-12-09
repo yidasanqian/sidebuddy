@@ -10,7 +10,7 @@ export default defineConfig({
     name: "__MSG_extName__",
     description: "__MSG_extDescription__",
     default_locale: "en",
-    minimum_chrome_version: "114",
+    minimum_chrome_version: "142",
     permissions: ["sidePanel", "storage", "contextMenus"],
     icons: {
       16: "icon/16.png",
