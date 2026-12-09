@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="public/icon/128.png" alt="SideBuddy" width="96" height="96" />
+</p>
+
 # SideBuddy
 
 **English** | [简体中文](README.zh-CN.md)
