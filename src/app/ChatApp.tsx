@@ -123,9 +123,18 @@ export function ChatApp({
     (await chrome.tabs.query({ active: true, currentWindow: true }))[0]?.id;
 
   const openFullPage = async () => {
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    const suffix = tab?.id ? `?sourceTabId=${tab.id}` : "";
-    await chrome.tabs.create({ url: chrome.runtime.getURL(`chat.html${suffix}`) });
+    const targetTabId = await resolveTargetTabId();
+    try {
+      await chrome.runtime.sendMessage({
+        type: "OPEN_CHAT_WINDOW",
+        sourceTabId: targetTabId ?? null,
+      });
+    } catch {
+      const suffix = targetTabId ? `?sourceTabId=${targetTabId}` : "";
+      await chrome.tabs.create({
+        url: chrome.runtime.getURL(`chat.html${suffix}`),
+      });
+    }
   };
 
   const openSidebar = async () => {

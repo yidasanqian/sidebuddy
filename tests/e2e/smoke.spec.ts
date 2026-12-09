@@ -247,6 +247,55 @@ test("loads the extension pages and content UI", async () => {
       )
       .not.toContain(floatingTabId);
 
+    const firstChatWindowPromise = context.waitForEvent("page");
+    await sidepanel.evaluate(async () => {
+      await chrome.runtime.sendMessage({
+        type: "OPEN_CHAT_WINDOW",
+        sourceTabId: null,
+      });
+    });
+    const firstChatWindow = await firstChatWindowPromise;
+    await expect(firstChatWindow.getByText("SideBuddy").first()).toBeVisible();
+    const firstChatWindowId = await firstChatWindow.evaluate(async () => {
+      const window = await chrome.windows.getCurrent();
+      return window.id;
+    });
+    if (typeof firstChatWindowId !== "number") {
+      throw new Error("Chat window has no id");
+    }
+    await firstChatWindow.evaluate(
+      async ({ windowId }) => {
+        await chrome.windows.update(windowId, {
+          width: 1_000,
+          height: 700,
+        });
+      },
+      { windowId: firstChatWindowId },
+    );
+    await firstChatWindow.waitForTimeout(600);
+    const savedChatWindowBounds = await sidepanel.evaluate(async () => {
+      const stored = await chrome.storage.local.get("chatWindowBounds");
+      return stored.chatWindowBounds as
+        | { width: number; height: number }
+        | undefined;
+    });
+    expect(savedChatWindowBounds).toEqual({ width: 1_000, height: 700 });
+    await firstChatWindow.evaluate(
+      async ({ windowId }) => {
+        await chrome.windows.remove(windowId);
+      },
+      { windowId: firstChatWindowId },
+    );
+
+    const secondChatWindowPromise = context.waitForEvent("page");
+    await sidepanel.evaluate(async () => {
+      await chrome.runtime.sendMessage({
+        type: "OPEN_CHAT_WINDOW",
+        sourceTabId: null,
+      });
+    });
+    const secondChatWindow = await secondChatWindowPromise;
+    await expect(secondChatWindow.getByText("SideBuddy").first()).toBeVisible();
   } finally {
     await context.close();
     await rm(userDataDir, { recursive: true, force: true });

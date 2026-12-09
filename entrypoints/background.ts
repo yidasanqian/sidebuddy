@@ -1,6 +1,11 @@
 import { createId } from "../src/lib/utils";
 import { STORAGE_KEYS } from "../src/lib/constants";
 import {
+  loadChatWindowBounds,
+  saveChatWindowBounds,
+  type ChatWindowBounds,
+} from "../src/lib/chatWindow";
+import {
   clearPendingAction,
   clearPendingActionsForTab,
   setPendingAction,
@@ -25,6 +30,7 @@ import {
 import {
   isOpenWithPageMessage,
   isOpenWithSelectionMessage,
+  isOpenChatWindowMessage,
 } from "../src/lib/messages";
 import type { PendingAction, SelectionAction } from "../src/types/chat";
 
@@ -101,6 +107,80 @@ function markPanelClosed(tabId: number | null, windowId: number): void {
     openPanelTabs.delete(tabId);
   }
   persistOpenState();
+}
+
+let chatWindowIds = new Set<number>();
+let chatWindowIdsLoaded = false;
+let chatWindowIdsPromise: Promise<void> | null = null;
+let chatWindowBoundsTimer: ReturnType<typeof setTimeout> | null = null;
+let pendingChatWindowBounds: ChatWindowBounds | null = null;
+
+async function ensureChatWindowIdsLoaded(): Promise<void> {
+  if (chatWindowIdsLoaded) return;
+  if (!chatWindowIdsPromise) {
+    chatWindowIdsPromise = chrome.storage.session
+      .get(STORAGE_KEYS.chatWindowIds)
+      .then((stored) => {
+        const ids = stored[STORAGE_KEYS.chatWindowIds];
+        if (Array.isArray(ids)) {
+          chatWindowIds = new Set(
+            ids.filter(
+              (windowId): windowId is number =>
+                typeof windowId === "number" && Number.isInteger(windowId),
+            ),
+          );
+        }
+        chatWindowIdsLoaded = true;
+      })
+      .catch(() => {
+        chatWindowIdsLoaded = true;
+      });
+  }
+  await chatWindowIdsPromise;
+}
+
+function persistChatWindowIds(): void {
+  void chrome.storage.session.set({
+    [STORAGE_KEYS.chatWindowIds]: [...chatWindowIds],
+  });
+}
+
+async function trackChatWindow(windowId: number): Promise<void> {
+  await ensureChatWindowIdsLoaded();
+  chatWindowIds.add(windowId);
+  persistChatWindowIds();
+}
+
+function scheduleChatWindowBoundsSave(updatedWindow: chrome.windows.Window): void {
+  if (updatedWindow.id === undefined) return;
+  if (updatedWindow.state && updatedWindow.state !== "normal") return;
+  if (!updatedWindow.width || !updatedWindow.height) return;
+  pendingChatWindowBounds = {
+    width: updatedWindow.width,
+    height: updatedWindow.height,
+  };
+  if (chatWindowBoundsTimer !== null) return;
+  chatWindowBoundsTimer = setTimeout(() => {
+    chatWindowBoundsTimer = null;
+    const bounds = pendingChatWindowBounds;
+    pendingChatWindowBounds = null;
+    if (bounds) void saveChatWindowBounds(bounds);
+  }, 250);
+}
+
+async function openChatWindow(sourceTabId: number | null): Promise<void> {
+  const bounds = await loadChatWindowBounds();
+  const params = new URLSearchParams();
+  if (sourceTabId !== null) params.set("sourceTabId", String(sourceTabId));
+  const suffix = params.size > 0 ? `?${params.toString()}` : "";
+  const created = await chrome.windows.create({
+    url: chrome.runtime.getURL(`chat.html${suffix}`),
+    type: "popup",
+    width: bounds.width,
+    height: bounds.height,
+    focused: true,
+  });
+  if (created?.id !== undefined) await trackChatWindow(created.id);
 }
 
 async function resolveFollowTabMode(): Promise<boolean> {
@@ -285,6 +365,7 @@ async function createPendingFromTab(
 export default defineBackground(() => {
   void configureSidePanel();
   void ensureOpenStateLoaded();
+  void ensureChatWindowIdsLoaded();
 
   chrome.sidePanel.onOpened?.addListener((info) => {
     void ensureOpenStateLoaded().then(() => {
@@ -374,6 +455,13 @@ export default defineBackground(() => {
   });
 
   chrome.runtime.onMessage.addListener((message: unknown, sender) => {
+    if (isOpenChatWindowMessage(message)) {
+      void openChatWindow(message.sourceTabId).catch((error) => {
+        console.warn("SideBuddy: unable to open the chat window", error);
+      });
+      return;
+    }
+
     if (isOpenWithSelectionMessage(message)) {
       const tab = sender.tab;
       if (!tab || tab.id === undefined) return;
@@ -432,6 +520,20 @@ export default defineBackground(() => {
   chrome.windows.onRemoved.addListener((windowId) => {
     void ensureOpenStateLoaded().then(() => {
       if (openPanelWindows.delete(windowId)) persistOpenState();
+    });
+    void ensureChatWindowIdsLoaded().then(() => {
+      if (chatWindowIds.delete(windowId)) persistChatWindowIds();
+    });
+  });
+
+  chrome.windows.onBoundsChanged.addListener((updatedWindow) => {
+    void ensureChatWindowIdsLoaded().then(() => {
+      if (
+        updatedWindow.id !== undefined &&
+        chatWindowIds.has(updatedWindow.id)
+      ) {
+        scheduleChatWindowBoundsSave(updatedWindow);
+      }
     });
   });
 });
