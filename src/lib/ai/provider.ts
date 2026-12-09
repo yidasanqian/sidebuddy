@@ -19,6 +19,8 @@ export function createLanguageModel(
   switch (profile.protocol) {
     case "openai":
       return createOpenAI(common).responses(profile.model);
+    case "openai-chat":
+      return createOpenAI(common).chat(profile.model);
     case "anthropic":
       return createAnthropic({
         ...common,

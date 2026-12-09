@@ -11,7 +11,7 @@ SideBuddy 是一个独立的 Manifest V3 浏览器扩展。
 ## 功能
 
 - **Edge / Chrome 边栏聊天**：点击扩展图标直接打开 `chrome.sidePanel`，支持流式输出、停止、重试和 Markdown 代码块。
-- **三种原生协议**：基于 Vercel AI SDK 7 的 `streamText`，统一接入 OpenAI Responses、Anthropic Messages 和 Gemini。
+- **四种原生协议**：基于 Vercel AI SDK 7 的 `streamText`，统一接入 OpenAI Responses、OpenAI Chat Completions、Anthropic Messages 和 Gemini。
 - **BYOK**：API Key 只保存在本机扩展存储；可选择“仅本次会话”，浏览器重启后自动清除。
 - **当前页上下文**：按会话开启“读取此页”，使用 Readability + Turndown 提取正文；默认关闭，发送时才读取。
 - **划词工具**：选中网页文字后可提问、翻译、总结、改写或解释；动作只预填输入框，不会自动扣费。
@@ -55,6 +55,7 @@ pnpm build
 | 协议 | Base URL 示例 | 模型示例 |
 |---|---|---|
 | OpenAI Responses | `https://api.openai.com/v1` | `gpt-4.1-mini` |
+| OpenAI Chat Completions | `https://api.openai.com/v1` | `gpt-4.1-mini` |
 | Anthropic Messages | `https://api.anthropic.com/v1` | `claude-sonnet-4-5` |
 | Gemini | `https://generativelanguage.googleapis.com/v1beta` | `gemini-2.5-flash` |
 

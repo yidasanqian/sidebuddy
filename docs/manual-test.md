@@ -12,6 +12,7 @@ Run after `pnpm build` and load `.output/chrome-mv3` in `edge://extensions`.
 ## Provider setup
 
 - [ ] Add an OpenAI Responses provider with a test key and a small model.
+- [ ] Add an OpenAI Chat Completions provider and confirm the protocol is stored.
 - [ ] The API domain permission prompt appears on save.
 - [ ] “Test connection” returns success or a clear provider error.
 - [ ] Add an Anthropic Messages provider and confirm the protocol is stored.

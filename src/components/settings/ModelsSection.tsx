@@ -4,6 +4,7 @@ import { Pencil, Plus, Star, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useSettingsStore } from "../../stores/settings";
 import type { ProviderProfile } from "../../types/chat";
+import { PROTOCOL_LABELS } from "../../lib/ai/protocols";
 import { Button } from "../ui/button";
 import { ConfirmDialog } from "../ui/alert-dialog";
 import { ProviderForm } from "./ProviderForm";
@@ -98,8 +99,8 @@ export function ModelsSection() {
                     <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-500 dark:bg-slate-800 dark:text-slate-400">
                       {profile.model}
                     </span>
-                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] uppercase text-slate-500 dark:bg-slate-800 dark:text-slate-400">
-                      {profile.protocol}
+                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                      {PROTOCOL_LABELS[profile.protocol]}
                     </span>
                     <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-500 dark:bg-slate-800 dark:text-slate-400">
                       {profile.keyStorage === "session"

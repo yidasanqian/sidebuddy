@@ -11,7 +11,7 @@ SideBuddy is an independent Manifest V3 browser extension.
 ## Features
 
 - **Sidebar chat in Edge and Chrome**: Click the extension icon to open `chrome.sidePanel`, with streaming output, stop, retry, and Markdown code blocks.
-- **Three native protocols**: Use Vercel AI SDK 7 `streamText` to connect to OpenAI Responses, Anthropic Messages, and Gemini.
+- **Four native protocols**: Use Vercel AI SDK 7 `streamText` to connect to OpenAI Responses, OpenAI Chat Completions, Anthropic Messages, and Gemini.
 - **BYOK**: API keys stay in local extension storage. With "This session only", keys are cleared when the browser restarts.
 - **Current-page context**: Enable "Read this page" per conversation. Readability and Turndown extract the main content only when you send a message; the option is off by default.
 - **Selection tools**: Ask, translate, summarize, rewrite, or explain selected text. Actions only prefill the input and never send automatically.
@@ -55,6 +55,7 @@ Open the settings page, click **Add provider**, then choose a protocol and enter
 | Protocol | Example Base URL | Example model |
 |---|---|---|
 | OpenAI Responses | `https://api.openai.com/v1` | `gpt-4.1-mini` |
+| OpenAI Chat Completions | `https://api.openai.com/v1` | `gpt-4.1-mini` |
 | Anthropic Messages | `https://api.anthropic.com/v1` | `claude-sonnet-4-5` |
 | Gemini | `https://generativelanguage.googleapis.com/v1beta` | `gemini-2.5-flash` |
 

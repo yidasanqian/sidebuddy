@@ -3,16 +3,17 @@ import { createLanguageModel } from "../../src/lib/ai/provider";
 import type { ProviderProfile } from "../../src/types/chat";
 
 function profile(protocol: ProviderProfile["protocol"]): ProviderProfile {
+  const baseUrls: Record<ProviderProfile["protocol"], string> = {
+    openai: "https://api.openai.com/v1",
+    "openai-chat": "https://api.openai.com/v1",
+    anthropic: "https://api.anthropic.com/v1",
+    google: "https://generativelanguage.googleapis.com/v1beta",
+  };
   return {
     id: "p1",
     name: "Provider",
     protocol,
-    baseUrl:
-      protocol === "openai"
-        ? "https://api.openai.com/v1"
-        : protocol === "anthropic"
-          ? "https://api.anthropic.com/v1"
-          : "https://generativelanguage.googleapis.com/v1beta",
+    baseUrl: baseUrls[protocol],
     model: "test-model",
     keyStorage: "local",
     createdAt: 1,
@@ -21,13 +22,16 @@ function profile(protocol: ProviderProfile["protocol"]): ProviderProfile {
 }
 
 describe("createLanguageModel", () => {
-  it("creates OpenAI Responses, Anthropic Messages and Gemini models", () => {
-    const openai = createLanguageModel(profile("openai"), "sk-test");
+  it("creates every supported protocol's model", () => {
+    const openaiResponses = createLanguageModel(profile("openai"), "sk-test");
+    const openaiChat = createLanguageModel(profile("openai-chat"), "sk-test");
     const anthropic = createLanguageModel(profile("anthropic"), "sk-test");
     const google = createLanguageModel(profile("google"), "sk-test");
 
-    expect(openai.modelId).toBe("test-model");
-    expect(openai.provider).toContain("openai");
+    expect(openaiResponses.modelId).toBe("test-model");
+    expect(openaiResponses.provider).toBe("openai.responses");
+    expect(openaiChat.modelId).toBe("test-model");
+    expect(openaiChat.provider).toBe("openai.chat");
     expect(anthropic.provider).toContain("anthropic");
     expect(google.provider).toContain("google");
   });

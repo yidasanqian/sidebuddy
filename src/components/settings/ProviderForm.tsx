@@ -5,6 +5,7 @@ import { Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import type { KeyStorage, ProviderProfile, ProviderProtocol } from "../../types/chat";
 import { createLanguageModel } from "../../lib/ai/provider";
+import { DEFAULT_BASE_URLS, PROTOCOL_LABELS } from "../../lib/ai/protocols";
 import { validateApiUrl } from "../../lib/ai/url";
 import { providerErrorStatus } from "../../lib/ai/errors";
 import { requestHostPermission } from "../../lib/permissions";
@@ -21,21 +22,21 @@ const PRESETS = [
     id: "openai",
     name: "OpenAI",
     protocol: "openai",
-    baseUrl: "https://api.openai.com/v1",
+    baseUrl: DEFAULT_BASE_URLS.openai,
     model: "gpt-4.1-mini",
   },
   {
     id: "anthropic",
     name: "Anthropic",
     protocol: "anthropic",
-    baseUrl: "https://api.anthropic.com/v1",
+    baseUrl: DEFAULT_BASE_URLS.anthropic,
     model: "claude-sonnet-4-5",
   },
   {
     id: "google",
     name: "Gemini",
     protocol: "google",
-    baseUrl: "https://generativelanguage.googleapis.com/v1beta",
+    baseUrl: DEFAULT_BASE_URLS.google,
     model: "gemini-2.5-flash",
   },
 ] as const;
@@ -288,15 +289,14 @@ export function ProviderForm({ profile, onSaved, onCancel, onDelete }: ProviderF
             onChange={(event) => {
               const nextProtocol = event.target.value as ProviderProtocol;
               setProtocol(nextProtocol);
-              if (!baseUrl) {
-                const preset = PRESETS.find((item) => item.protocol === nextProtocol);
-                if (preset) setBaseUrl(preset.baseUrl);
-              }
+              if (!baseUrl) setBaseUrl(DEFAULT_BASE_URLS[nextProtocol]);
             }}
           >
-            <option value="openai">OpenAI Responses</option>
-            <option value="anthropic">Anthropic Messages</option>
-            <option value="google">Gemini</option>
+            {Object.entries(PROTOCOL_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
           </SelectField>
         </div>
         <div className="space-y-1.5">

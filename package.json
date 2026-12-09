@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "BYOK AI sidebar for Microsoft Edge with OpenAI Responses, Anthropic Messages and Gemini support.",
+  "description": "BYOK AI sidebar for Microsoft Edge with OpenAI Responses, OpenAI Chat Completions, Anthropic Messages and Gemini support.",
   "license": "MIT",
   "engines": {
     "node": ">=22"

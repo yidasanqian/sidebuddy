@@ -1,7 +1,7 @@
 export type Language = "zh-CN" | "en";
 export type Theme = "system" | "light" | "dark";
 export type KeyStorage = "local" | "session";
-export type ProviderProtocol = "openai" | "anthropic" | "google";
+export type ProviderProtocol = "openai" | "openai-chat" | "anthropic" | "google";
 
 export type ProviderProfile = {
   id: string;
