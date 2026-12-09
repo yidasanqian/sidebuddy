@@ -141,12 +141,12 @@ export function ChatApp({
     try {
       const targetTabId = await resolveTargetTabId();
       if (!targetTabId) throw new Error("No target tab");
+      if (sourceTabId) await chrome.tabs.update(sourceTabId, { active: true });
       try {
         await openPreparedSidePanelForTab(targetTabId);
       } catch {
         await openSidePanelForTab(targetTabId);
       }
-      if (sourceTabId) await chrome.tabs.update(sourceTabId, { active: true });
     } catch {
       toast.error(t("errors.requestFailed"));
     }
