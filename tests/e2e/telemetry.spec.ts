@@ -120,6 +120,9 @@ for (const browser of browsers) {
       const enable = options.getByRole("button", { name: "Enable usage statistics" });
       await expect(options.getByRole("button", { name: "Don't enable" })).toBeVisible();
       await expect(options.locator("body")).not.toContainText(/umami/i);
+      const notice = options.getByRole("region", { name: "Usage statistics" });
+      await expect(notice).not.toContainText(/Umami|random installation ID|6 months/);
+      await expect(notice.locator("details")).toHaveCount(0);
       await enable.click();
       await expect(options.getByText(/Usage statistics remain off/)).toBeVisible();
       await expect(enable).toHaveCount(0);
@@ -127,6 +130,7 @@ for (const browser of browsers) {
       await options.getByRole("tab", { name: "Privacy & about" }).click();
       await expect(options.locator("body")).not.toContainText(/umami/i);
       const toggle = options.getByRole("switch", { name: "Usage statistics" });
+      await expect(options.getByRole("region", { name: "Usage statistics" }).getByRole("switch")).toHaveCount(1);
       await expect(toggle).toHaveAttribute("aria-checked", "false");
       await toggle.click();
       await expect(toggle).toHaveAttribute("aria-checked", "true");

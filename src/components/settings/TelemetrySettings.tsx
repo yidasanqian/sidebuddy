@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import {
@@ -13,6 +13,7 @@ import { Switch } from "../ui/switch";
 
 export function TelemetrySettings({ notice = false }: { notice?: boolean }) {
   const { t } = useTranslation();
+  const id = useId();
   const [status, setStatus] = useState<TelemetryStatus | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -45,14 +46,23 @@ export function TelemetrySettings({ notice = false }: { notice?: boolean }) {
   };
 
   return (
-    <section className="mb-5 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900" aria-label={t("settings.telemetryTitle")}>
+    <section className="mb-5 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900" aria-labelledby={`${id}-title`}>
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h2 className="text-sm font-semibold">{t("settings.telemetryTitle")}</h2>
-          <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">{t("settings.telemetryBody")}</p>
-          <p className="mt-2 text-xs leading-5 text-slate-500 dark:text-slate-400">{t("settings.telemetryRetention")}</p>
+          <h2 id={`${id}-title`} className="text-sm font-semibold">{t("settings.telemetryTitle")}</h2>
+          <p id={`${id}-description`} className="mt-1 text-sm leading-6 text-slate-500 dark:text-slate-400">
+            {t("settings.telemetryBody")} {notice && t("settings.telemetryOptOut")}
+          </p>
         </div>
-        {!notice && <Switch aria-label={t("settings.telemetryTitle")} checked={status.enabled} disabled={busy} onCheckedChange={(enabled) => void changeConsent(enabled)} />}
+        {!notice && (
+          <Switch
+            aria-labelledby={`${id}-title`}
+            aria-describedby={`${id}-description`}
+            checked={status.enabled}
+            disabled={busy}
+            onCheckedChange={(enabled) => void changeConsent(enabled)}
+          />
+        )}
       </div>
       {notice && <div className="mt-4 flex flex-wrap gap-3">
         <Button disabled={busy} onClick={() => void changeConsent(true)}>{t("settings.telemetryEnable")}</Button>
