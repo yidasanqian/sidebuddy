@@ -43,6 +43,8 @@ After the user agrees, the extension sends the following statistics directly to 
 - A virtual pageview when an initialized sidebar or standalone chat page first becomes visible. The only reported paths are `/sidepanel` and `/chat`.
 - A `chat_request_finished` event after an actual chat model request ends. It includes interface type, protocol, extension version, duration, and successful, failed, or user-stopped outcome. Failed requests use only fixed error categories.
 
+These events measure which chat surfaces are used, how often model requests finish, and how long they take. The request success rate divides successful requests by the total of successful and failed requests. User-stopped requests are counted separately.
+
 These payloads exclude API keys, conversation or reasoning content, page text, selections, real page URLs and titles, provider addresses, model names, and original error messages or responses. The extension does not load an analytics script remotely or record sessions.
 
 Umami Cloud receives the connection IP address and browser request headers and uses them to derive visitor and session identifiers, browser, operating system, and approximate location. Umami documents that it processes the IP address without storing it as a field in standard analytics records. The random installation ID can link activity across sessions. Native visitor and retention reports can split the same installation when network, browser, or identifier salts change. [Umami metric definitions](https://docs.umami.is/docs/metric-definitions)
