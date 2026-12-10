@@ -17,6 +17,7 @@ export type ProviderProfile = {
   baseUrl: string;
   model: string;
   models?: string[];
+  modelLabels?: Record<string, string>;
   customHeaders?: Record<string, string>;
   temperature?: number;
   maxTokens?: number;

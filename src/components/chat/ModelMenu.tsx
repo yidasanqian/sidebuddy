@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { ChevronDown, Cpu, Settings2 } from "lucide-react";
-import { getProfileModels, resolveActiveSelection } from "../../lib/ai/selection";
+import { getModelLabel, getProfileModels, resolveActiveSelection } from "../../lib/ai/selection";
 import { openSettingsPage } from "../../lib/open-settings";
 import type { ReasoningEffort } from "../../types/chat";
 import { useChatStore } from "../../stores/chat";
@@ -64,11 +64,12 @@ export function ModelMenu() {
           variant="ghost"
           size="sm"
           className="h-8 max-w-60 justify-start gap-1.5 px-2 text-xs"
+          title={selection?.model}
         >
           <Cpu className="size-3.5 shrink-0" />
           <span className="truncate">
             {selection
-              ? `${selection.model} · ${selection.profile.name}`
+              ? `${getModelLabel(selection.model, selection.profile.modelLabels)} · ${selection.profile.name}`
               : t("chat.noProvider")}
           </span>
           {settings.reasoning !== "provider-default" ? (
@@ -84,11 +85,12 @@ export function ModelMenu() {
         {modelOptions.map(({ profile, model }) => (
           <DropdownMenuItem
             key={`${profile.id}:${model}`}
+            title={model}
             checked={selection?.profile.id === profile.id && selection.model === model}
             onSelect={() => void setModel(profile.id, model)}
           >
             <span className="block min-w-0 truncate">
-              {model}
+              {getModelLabel(model, profile.modelLabels)}
               <span className="text-slate-400"> · {profile.name}</span>
             </span>
           </DropdownMenuItem>

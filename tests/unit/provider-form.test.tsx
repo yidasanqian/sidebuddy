@@ -22,7 +22,10 @@ afterEach(() => {
 describe("ProviderForm models", () => {
   it("loads models flat and still allows a custom model ID", async () => {
     const fetchMock = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ data: [{ id: "gamma-model" }, { id: "alpha-model" }] }), {
+      new Response(JSON.stringify({ data: [
+        { id: "gamma-model", name: "Gamma Friendly" },
+        { id: "alpha-model", display_name: "Alpha Display" },
+      ] }), {
         status: 200,
         headers: { "Content-Type": "application/json" },
       }),
@@ -40,8 +43,10 @@ describe("ProviderForm models", () => {
     await user.type(screen.getByLabelText("API key"), "sk-test");
     await user.click(screen.getByRole("button", { name: "Load models" }));
 
-    const alphaModel = await screen.findByRole("button", { name: "alpha-model" });
-    const gammaModel = screen.getByRole("button", { name: "gamma-model" });
+    const alphaModel = await screen.findByRole("button", { name: "Alpha Display" });
+    const gammaModel = screen.getByRole("button", { name: "Gamma Friendly" });
+    expect(alphaModel.getAttribute("title")).toBe("alpha-model");
+    expect(gammaModel.getAttribute("title")).toBe("gamma-model");
     await user.click(alphaModel);
     await user.click(gammaModel);
     expect(alphaModel.getAttribute("aria-pressed")).toBe("true");

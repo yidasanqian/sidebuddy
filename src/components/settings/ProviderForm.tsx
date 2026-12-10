@@ -1,13 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { generateText } from "ai";
 import { Check, RefreshCw, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import type { KeyStorage, ProviderProfile, ProviderProtocol } from "../../types/chat";
 import { isTimeoutError, providerErrorMessage, providerErrorStatus } from "../../lib/ai/errors";
-import { fetchProviderModels } from "../../lib/ai/models";
+import { fetchProviderModels, type ProviderModel } from "../../lib/ai/models";
 import { createLanguageModel } from "../../lib/ai/provider";
 import { DEFAULT_BASE_URLS, PROTOCOL_LABELS } from "../../lib/ai/protocols";
+import { getModelLabel, getProfileModels } from "../../lib/ai/selection";
 import { validateApiUrl } from "../../lib/ai/url";
 import { requestHostPermission } from "../../lib/permissions";
 import { getSecretForProfile, saveSecret } from "../../lib/storage/secrets";
@@ -85,10 +86,9 @@ export function ProviderForm({ profile, onSaved, onCancel, onDelete }: ProviderF
   const [baseUrl, setBaseUrl] = useState(profile?.baseUrl ?? "");
   const [apiKey, setApiKey] = useState("");
   const [model, setModel] = useState(profile?.model ?? "");
-  const [selectedModels, setSelectedModels] = useState<string[]>(() => {
-    const initial = profile?.models?.length ? profile.models : profile?.model ? [profile.model] : [];
-    return [...new Set(initial.map((item) => item.trim()).filter(Boolean))];
-  });
+  const [selectedModels, setSelectedModels] = useState(() =>
+    profile ? getProfileModels(profile) : [],
+  );
   const [customHeaders, setCustomHeaders] = useState(
     profile?.customHeaders ? JSON.stringify(profile.customHeaders, null, 2) : "",
   );
@@ -100,7 +100,8 @@ export function ProviderForm({ profile, onSaved, onCancel, onDelete }: ProviderF
   );
   const [keyStorage, setKeyStorage] = useState<KeyStorage>(profile?.keyStorage ?? "local");
   const [hasExistingKey, setHasExistingKey] = useState(false);
-  const [models, setModels] = useState<string[]>([]);
+  const [models, setModels] = useState<ProviderModel[]>([]);
+  const modelsRequest = useRef(0);
   const [modelsLoading, setModelsLoading] = useState(false);
   const [modelsError, setModelsError] = useState("");
   const [error, setError] = useState("");
@@ -124,10 +125,20 @@ export function ProviderForm({ profile, onSaved, onCancel, onDelete }: ProviderF
   useEffect(() => {
     setModels([]);
     setModelsError("");
+    setModelsLoading(false);
+    return () => {
+      modelsRequest.current += 1;
+    };
   }, [protocol, baseUrl, apiKey, customHeaders]);
 
-  const availableModels = [...new Set([...models, ...selectedModels])].sort((left, right) =>
-    left.localeCompare(right),
+  const fetchedLabels = new Map(models.map(({ id, label }) => [id, label]));
+  const savedLabels =
+    protocol === profile?.protocol && baseUrl.trim().replace(/\/+$/, "") === profile.baseUrl
+      ? profile.modelLabels
+      : undefined;
+  const labelFor = (id: string) => fetchedLabels.get(id) ?? getModelLabel(id, savedLabels);
+  const availableModelIds = [...new Set([...fetchedLabels.keys(), ...selectedModels])].sort(
+    (left, right) => left.localeCompare(right),
   );
 
   const title = isEditing ? t("settings.editProvider") : t("settings.addProvider");
@@ -186,13 +197,17 @@ export function ProviderForm({ profile, onSaved, onCancel, onDelete }: ProviderF
   const buildProfile = (headers?: Record<string, string>, temp?: number, tokens?: number) => {
     const timestamp = Date.now();
     const defaultModel = model.trim() || selectedModels[0] || "";
+    const modelIds = [...new Set([defaultModel, ...selectedModels].filter(Boolean))];
+    const labels = modelIds.map((id) => [id, labelFor(id)] as const);
+    const namedModels = labels.filter(([id, label]) => id !== label);
     return {
       id: profile?.id ?? createId(),
       name: name.trim(),
       protocol,
       baseUrl: baseUrl.trim().replace(/\/+$/, ""),
       model: defaultModel,
-      models: [...new Set([defaultModel, ...selectedModels].filter(Boolean))],
+      models: modelIds,
+      modelLabels: namedModels.length ? Object.fromEntries(namedModels) : undefined,
       customHeaders: headers,
       temperature: temp,
       maxTokens: tokens,
@@ -220,10 +235,14 @@ export function ProviderForm({ profile, onSaved, onCancel, onDelete }: ProviderF
   const ensurePermission = () => ensureApiAccess(setError);
 
   const handleLoadModels = async () => {
+    const request = ++modelsRequest.current;
     setModelsError("");
     setModelsLoading(true);
     try {
-      if (!(await ensureApiAccess(setModelsError))) return;
+      const granted = await ensureApiAccess((message) => {
+        if (request === modelsRequest.current) setModelsError(message);
+      });
+      if (!granted || request !== modelsRequest.current) return;
 
       let headers: Record<string, string> | undefined;
       try {
@@ -235,6 +254,7 @@ export function ProviderForm({ profile, onSaved, onCancel, onDelete }: ProviderF
 
       setModels([]);
       const existingKey = profile ? await getSecretForProfile(profile) : null;
+      if (request !== modelsRequest.current) return;
       const key = apiKey.trim() || existingKey || "";
       const next = await fetchProviderModels({
         protocol,
@@ -242,13 +262,15 @@ export function ProviderForm({ profile, onSaved, onCancel, onDelete }: ProviderF
         apiKey: key,
         customHeaders: headers,
       });
+      if (request !== modelsRequest.current) return;
       setModels(next);
       if (next.length === 0) setModelsError(t("settings.noModels"));
     } catch (cause) {
+      if (request !== modelsRequest.current) return;
       const message = isTimeoutError(cause) ? t("errors.timeout") : providerErrorMessage(cause);
       setModelsError(t("settings.modelListFailed", { message }));
     } finally {
-      setModelsLoading(false);
+      if (request === modelsRequest.current) setModelsLoading(false);
     }
   };
 
@@ -438,17 +460,17 @@ export function ProviderForm({ profile, onSaved, onCancel, onDelete }: ProviderF
             spellCheck={false}
           />
           <p className="text-[11px] leading-4 text-slate-400">{t("settings.modelHint")}</p>
-          {availableModels.length > 0 ? (
+          {availableModelIds.length > 0 ? (
             <div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50/60 p-2 dark:border-slate-700 dark:bg-slate-950/40">
-              {availableModels.map((modelId) => {
-                const selected = selectedModels.includes(modelId);
+              {availableModelIds.map((id) => {
+                const selected = selectedModels.includes(id);
                 return (
                   <button
-                    key={modelId}
+                    key={id}
                     type="button"
-                    title={modelId}
+                    title={id}
                     aria-pressed={selected}
-                    onClick={() => toggleModel(modelId)}
+                    onClick={() => toggleModel(id)}
                     className={cn(
                       "inline-flex max-w-full items-center gap-1 rounded-full border px-2.5 py-1 text-xs transition",
                       selected
@@ -457,7 +479,7 @@ export function ProviderForm({ profile, onSaved, onCancel, onDelete }: ProviderF
                     )}
                   >
                     {selected ? <Check className="size-3 shrink-0" /> : null}
-                    <span className="truncate">{modelId}</span>
+                    <span className="truncate">{labelFor(id)}</span>
                   </button>
                 );
               })}

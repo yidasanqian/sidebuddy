@@ -7,6 +7,12 @@ export function getProfileModels(profile: ProviderProfile): string[] {
   return [...new Set(models)];
 }
 
+export function getModelLabel(model: string, labels?: ProviderProfile["modelLabels"]): string {
+  if (!labels || !Object.hasOwn(labels, model)) return model;
+  const label = labels[model];
+  return typeof label === "string" ? label.trim() || model : model;
+}
+
 export function resolveActiveSelection(
   profiles: ProviderProfile[],
   activeProfileId: string | null,

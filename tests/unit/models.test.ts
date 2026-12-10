@@ -28,7 +28,10 @@ describe("fetchProviderModels", () => {
       customHeaders: { "X-Test": "1" },
     });
 
-    expect(models).toEqual(["a-model", "z-model"]);
+    expect(models).toEqual([
+      { id: "a-model", label: "a-model" },
+      { id: "z-model", label: "z-model" },
+    ]);
     const [url, init] = fetchMock.mock.calls[0]!;
     expect(url).toBe("https://api.example.com/v1/models");
     expect(init.headers).toMatchObject({
@@ -55,7 +58,7 @@ describe("fetchProviderModels", () => {
     });
   });
 
-  it("flattens Gemini model names and removes the models/ prefix", async () => {
+  it("removes the models/ prefix from Gemini IDs and keeps the original names as labels", async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       jsonResponse({
         models: [
@@ -72,10 +75,38 @@ describe("fetchProviderModels", () => {
       apiKey: "google-test",
     });
 
-    expect(models).toEqual(["gemini-2.5-flash", "gemini-2.5-pro"]);
+    expect(models).toEqual([
+      { id: "gemini-2.5-flash", label: "models/gemini-2.5-flash" },
+      { id: "gemini-2.5-pro", label: "models/gemini-2.5-pro" },
+    ]);
     const [url, init] = fetchMock.mock.calls[0]!;
     expect(url).toBe("https://generativelanguage.googleapis.com/v1beta/models");
     expect(init.headers).toMatchObject({ "x-goog-api-key": "google-test" });
+  });
+
+  it("prefers name, then display_name, then the model ID as the label", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse({
+        data: [
+          { id: "named-id", name: "  Friendly Name  ", display_name: "Ignored" },
+          { id: "display-id", name: "  ", display_name: "  Display Name  " },
+          { id: "fallback-id", name: 7, display_name: " " },
+        ],
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      fetchProviderModels({
+        protocol: "openai",
+        baseUrl: "https://api.example.com/v1",
+        apiKey: "",
+      }),
+    ).resolves.toEqual([
+      { id: "display-id", label: "Display Name" },
+      { id: "fallback-id", label: "fallback-id" },
+      { id: "named-id", label: "Friendly Name" },
+    ]);
   });
 
   it("surfaces the provider error message", async () => {

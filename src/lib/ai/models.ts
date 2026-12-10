@@ -10,6 +10,11 @@ type FetchProviderModelsOptions = {
 
 type JsonRecord = Record<string, unknown>;
 
+export type ProviderModel = {
+  id: string;
+  label: string;
+};
+
 function buildHeaders(options: FetchProviderModelsOptions): Record<string, string> {
   const headers: Record<string, string> = {};
   const { protocol, apiKey } = options;
@@ -33,15 +38,11 @@ function toRecord(value: unknown): JsonRecord | null {
     : null;
 }
 
-function modelIdFromRecord(value: unknown): string | null {
-  const record = toRecord(value);
-  if (!record) return null;
-  const id = typeof record.id === "string" ? record.id : record.name;
-  if (typeof id !== "string" || !id.trim()) return null;
-  return id.replace(/^models\//, "");
+function readLabel(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
 }
 
-function extractModelIds(payload: unknown): string[] {
+function extractModels(payload: unknown): ProviderModel[] {
   const body = toRecord(payload);
   if (!body) return [];
 
@@ -49,11 +50,18 @@ function extractModelIds(payload: unknown): string[] {
     ...(Array.isArray(body.data) ? body.data : []),
     ...(Array.isArray(body.models) ? body.models : []),
   ];
-  const ids = entries
-    .map(modelIdFromRecord)
-    .filter((id): id is string => id !== null);
-
-  return [...new Set(ids)].sort((left, right) => left.localeCompare(right));
+  const unique = new Map<string, ProviderModel>();
+  for (const entry of entries) {
+    const record = toRecord(entry);
+    if (!record) continue;
+    const rawId = typeof record.id === "string" ? record.id : record.name;
+    if (typeof rawId !== "string" || !rawId.trim()) continue;
+    const id = rawId.replace(/^models\//, "");
+    if (!id || unique.has(id)) continue;
+    const label = readLabel(record.name) || readLabel(record.display_name) || id;
+    unique.set(id, { id, label });
+  }
+  return [...unique.values()].sort((left, right) => left.id.localeCompare(right.id));
 }
 
 function errorMessageFromPayload(payload: unknown): string | null {
@@ -84,7 +92,7 @@ async function responseErrorMessage(response: Response): Promise<string> {
 
 export async function fetchProviderModels(
   options: FetchProviderModelsOptions,
-): Promise<string[]> {
+): Promise<ProviderModel[]> {
   const baseUrl = normalizeProviderBaseUrl(options.baseUrl);
   const response = await fetch(`${baseUrl}/models`, {
     method: "GET",
@@ -94,5 +102,5 @@ export async function fetchProviderModels(
 
   if (!response.ok) throw new Error(await responseErrorMessage(response));
 
-  return extractModelIds(await response.json());
+  return extractModels(await response.json());
 }

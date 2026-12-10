@@ -4,7 +4,7 @@ import { Pencil, Plus, Star, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useSettingsStore } from "../../stores/settings";
 import type { ProviderProfile } from "../../types/chat";
-import { getProfileModels } from "../../lib/ai/selection";
+import { getModelLabel, getProfileModels } from "../../lib/ai/selection";
 import { PROTOCOL_LABELS } from "../../lib/ai/protocols";
 import { Button } from "../ui/button";
 import { ConfirmDialog } from "../ui/alert-dialog";
@@ -62,6 +62,7 @@ export function ModelsSection() {
 
       {editingId ? (
         <ProviderForm
+          key={editingId}
           profile={editingProfile}
           onSaved={handleSaved}
           onCancel={() => setEditingId(null)}
@@ -98,8 +99,11 @@ export function ModelsSection() {
                         {t("default")}
                       </span>
                     ) : null}
-                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-500 dark:bg-slate-800 dark:text-slate-400">
-                      {profile.model}
+                    <span
+                      className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-500 dark:bg-slate-800 dark:text-slate-400"
+                      title={profile.model}
+                    >
+                      {getModelLabel(profile.model, profile.modelLabels)}
                     </span>
                     {modelCount > 1 ? (
                       <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-500 dark:bg-slate-800 dark:text-slate-400">
