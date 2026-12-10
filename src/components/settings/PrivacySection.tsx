@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { ExternalLink, ShieldCheck } from "lucide-react";
+import { TelemetrySettings } from "./TelemetrySettings";
 
 export function PrivacySection() {
   const { t } = useTranslation();
@@ -7,6 +8,7 @@ export function PrivacySection() {
 
   return (
     <div className="space-y-5">
+      <TelemetrySettings />
       <div>
         <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
           {t("settings.privacyTitle")}

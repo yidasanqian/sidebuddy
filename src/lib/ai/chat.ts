@@ -21,11 +21,16 @@ export type StreamChatOptions = {
   model?: LanguageModel;
   modelId?: string;
   reasoning?: ReasoningEffort;
+  onRequestStart?: () => void;
 };
 
 export async function* streamChat(options: StreamChatOptions): AsyncGenerator<StreamEvent> {
   const { profile, apiKey, history, userMessage, pageContext, selection, signal } = options;
-  const model = options.model ?? createLanguageModel(profile, apiKey, options.modelId);
+  const fetcher: typeof fetch | undefined = options.onRequestStart && ((input, init) => {
+    if (!init?.signal?.aborted) options.onRequestStart?.();
+    return fetch(input, init);
+  });
+  const model = options.model ?? createLanguageModel(profile, apiKey, options.modelId, fetcher);
   const prompt = buildPrompt({
     history,
     userText: userMessage.content,

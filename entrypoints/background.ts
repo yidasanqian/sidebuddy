@@ -1,3 +1,4 @@
+import { registerTelemetry } from "../src/lib/telemetry-background";
 import { createId } from "../src/lib/utils";
 import { STORAGE_KEYS } from "../src/lib/constants";
 import {
@@ -407,6 +408,7 @@ async function createPendingFromTab(
 }
 
 export default defineBackground(() => {
+  registerTelemetry();
   void configureSidePanel();
   void ensureOpenStateLoaded();
   void ensureChatWindowIdsLoaded();

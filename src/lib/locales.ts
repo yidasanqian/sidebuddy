@@ -182,11 +182,18 @@ export const resources = {
         promptDeleted: "Prompt deleted",
         privacyTitle: "Privacy & about",
         privacyBody:
-          "SideBuddy has no account, no telemetry and no developer server. API keys are stored locally in this browser. Page content and selected text are sent only to the API endpoint you configure, and only when you send a message with context enabled. Conversations are stored locally in IndexedDB.",
+          "SideBuddy has no account or developer proxy. Usage statistics are optional and sent to a usage statistics service only with your consent. API keys are stored locally in this browser. Page content and selected text are sent only to the API endpoint you configure, and only when you send a message with context enabled. Conversations are stored locally in IndexedDB.",
         privacyKeys: "API keys are stored in plain text in extension storage. Use the session-only option on shared devices.",
-        remoteCode: "No remote code, analytics or CDN assets.",
+        remoteCode: "No remote code or CDN assets. Usage statistics exclude your keys, conversations and webpage content.",
         permissions:
           "Permissions: page access is used for page context and the selection toolbar; sidePanel opens the sidebar; storage keeps settings and history; contextMenus adds right-click actions.",
+        telemetryTitle: "Usage statistics",
+        telemetryEnable: "Enable usage statistics",
+        telemetryDecline: "Don't enable",
+        telemetryBody: "Help improve SideBuddy by sending a random installation ID, sidebar/chat views, request protocol, outcome, duration and extension version to a usage statistics service. No API keys, conversations, page content, selected text, real URLs, model names or raw errors are sent. You can turn this off anytime in Privacy & about.",
+        telemetryRetention: "The statistics service receives your connection IP and browser headers and may derive approximate location and browser statistics. Statistics are kept for 6 months. Turning this off removes your local ID and stops future requests; it does not delete records already received by the statistics service.",
+        telemetryUpdateFailed: "Could not update usage statistics. Please try again.",
+        telemetryPermissionDenied: "Usage statistics remain off. Allow access to the statistics service to enable them.",
         repo: "Source code",
       },
       errors: {
@@ -391,11 +398,18 @@ export const resources = {
         promptDeleted: "提示词已删除",
         privacyTitle: "隐私与关于",
         privacyBody:
-          "SideBuddy 没有账号、没有遥测、没有开发者服务器。API Key 保存在本机浏览器。只有在你发送消息并启用上下文时，页面内容和选中文本才会发送到你配置的 API 接口。对话保存在本地 IndexedDB。",
+          "SideBuddy 没有账号和开发者代理服务器。使用统计为可选功能，仅在你同意后发送到使用统计服务。API Key 保存在本机浏览器。只有在你发送消息并启用上下文时，页面内容和选中文本才会发送到你配置的 API 接口。对话保存在本地 IndexedDB。",
         privacyKeys: "API Key 以明文保存在扩展存储中；共用设备建议选择“仅本次会话”。",
-        remoteCode: "无远程代码、无分析统计、无 CDN 资源。",
+        remoteCode: "无远程代码、无 CDN 资源。使用统计不包含密钥、对话或网页内容。",
         permissions:
           "权限说明：网页访问用于页面上下文和划词工具栏；sidePanel 用于打开边栏；storage 用于设置和历史；contextMenus 用于右键菜单。",
+        telemetryTitle: "使用统计",
+        telemetryEnable: "开启使用统计",
+        telemetryDecline: "不启用",
+        telemetryBody: "帮助改进 SideBuddy：向使用统计服务发送随机安装标识、边栏/聊天打开情况、请求协议、结果、耗时和扩展版本。不发送 API Key、对话、网页正文、选中文字、真实网址、模型名或原始错误。可随时在「隐私与关于」中关闭。",
+        telemetryRetention: "统计服务会收到连接 IP 和浏览器请求头，并可能推导大致地区和浏览器信息。统计数据保留 6 个月。关闭会删除本地标识并停止后续上报，但不会删除统计服务已接收的历史记录。",
+        telemetryUpdateFailed: "使用统计设置未能保存，请重试。",
+        telemetryPermissionDenied: "使用统计保持关闭，允许访问统计服务后即可开启。",
         repo: "源代码",
       },
       errors: {

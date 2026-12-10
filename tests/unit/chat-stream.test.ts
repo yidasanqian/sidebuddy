@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { simulateReadableStream } from "ai";
 import type { LanguageModelV4StreamPart } from "@ai-sdk/provider";
 import { MockLanguageModelV4 } from "ai/test";
@@ -49,6 +49,34 @@ async function collectModelEvents(
 }
 
 describe("AI SDK stream adapter", () => {
+  it("marks actual provider fetches, excluding local setup failures", async () => {
+    const onRequestStart = vi.fn();
+    const fetcher = vi.fn(async () => {
+      expect(onRequestStart).toHaveBeenCalledTimes(1);
+      return new Response(JSON.stringify({ error: { message: "limited", type: "rate_limit_error" } }), {
+        status: 429, headers: { "Content-Type": "application/json" },
+      });
+    });
+    vi.stubGlobal("fetch", fetcher);
+    try {
+      const events: StreamEvent[] = [];
+      for await (const event of streamChat({ profile, apiKey: "test", history: [], userMessage, onRequestStart })) {
+        events.push(event);
+      }
+      expect(events.at(-1)).toMatchObject({ type: "error", status: 429 });
+      expect(fetcher).toHaveBeenCalledTimes(1);
+      onRequestStart.mockClear();
+      const invalid = streamChat({
+        profile: { ...profile, baseUrl: "invalid" }, apiKey: "test", history: [], userMessage, onRequestStart,
+      });
+      await expect(invalid.next()).rejects.toThrow();
+      expect(onRequestStart).not.toHaveBeenCalled();
+      expect(fetcher).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("maps text, reasoning, usage and finish parts", async () => {
     const model = new MockLanguageModelV4({
       doStream: async () => ({

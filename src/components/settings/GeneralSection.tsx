@@ -10,6 +10,7 @@ import {
   TextSelect,
 } from "lucide-react";
 import { toast } from "sonner";
+import { setTelemetryConsent } from "../../lib/telemetry";
 import { clearAllConversations } from "../../lib/storage/conversations";
 import { deleteSideBuddyDb } from "../../lib/storage/db";
 import { clearAllSecrets } from "../../lib/storage/secrets";
@@ -53,6 +54,7 @@ export function GeneralSection() {
   const [clearOpen, setClearOpen] = useState(false);
 
   const clearData = async () => {
+    await setTelemetryConsent(false).catch(() => undefined);
     await clearAllConversations();
     await clearAllSecrets();
     await chrome.storage.local.clear();

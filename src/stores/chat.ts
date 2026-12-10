@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { streamChat } from "../lib/ai/chat";
+import { getRequestConsentId, telemetryWebsiteId, trackRequestFinished } from "../lib/telemetry";
 import { isAbortError, toChatApiError } from "../lib/ai/errors";
 import { pagePrompt, resolvePrompt, selectionPrompt } from "../lib/ai/prompt";
 import { getProfileModels, resolveActiveSelection } from "../lib/ai/selection";
@@ -273,6 +274,10 @@ export const useChatStore = create<ChatState>((set, get) => {
     let finalStatus: ChatMessage["status"] = "complete";
     let errorMessage: string | undefined;
     let errorStatus: number | undefined;
+    const surface = get().surface;
+    let requestStarted = 0;
+    let requestConsent: Promise<string | undefined> | undefined;
+    let emptyResponse = false;
 
     try {
       for await (const event of streamChat({
@@ -287,6 +292,11 @@ export const useChatStore = create<ChatState>((set, get) => {
         pageContext: args.pageContext,
         selection: args.selection,
         signal: controller.signal,
+        onRequestStart: telemetryWebsiteId ? () => {
+          if (requestConsent) return;
+          requestStarted = performance.now();
+          requestConsent = getRequestConsentId();
+        } : undefined,
       })) {
         if (event.type === "text") {
           content += event.delta;
@@ -312,6 +322,7 @@ export const useChatStore = create<ChatState>((set, get) => {
       }
 
       if (finalStatus === "complete" && !content.trim()) {
+        emptyResponse = true;
         finalStatus = "error";
         errorMessage = "errors.noContent";
       }
@@ -325,6 +336,15 @@ export const useChatStore = create<ChatState>((set, get) => {
         errorStatus = normalized.status;
       }
     } finally {
+      if (requestConsent) {
+        const duration = performance.now() - requestStarted;
+        const status = finalStatus === "stopped" && !controller.signal.aborted ? "error" : finalStatus;
+        void requestConsent.then((consentId) => {
+          if (consentId) trackRequestFinished({
+            surface, protocol: args.profile.protocol, duration, status, errorStatus, emptyResponse, consentId,
+          });
+        });
+      }
       activeAbort = null;
       await updateMessage(assistant.id, {
         content,

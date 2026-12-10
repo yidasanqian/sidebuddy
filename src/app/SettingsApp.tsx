@@ -8,6 +8,7 @@ import { ModelsSection } from "../components/settings/ModelsSection";
 import { GeneralSection } from "../components/settings/GeneralSection";
 import { PromptsSection } from "../components/settings/PromptsSection";
 import { PrivacySection } from "../components/settings/PrivacySection";
+import { TelemetrySettings } from "../components/settings/TelemetrySettings";
 
 export function SettingsApp() {
   const { t } = useTranslation();
@@ -73,6 +74,7 @@ export function SettingsApp() {
             </p>
           </header>
           <TabsContent value="models">
+            <TelemetrySettings notice />
             <ModelsSection />
           </TabsContent>
           <TabsContent value="general">

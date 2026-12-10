@@ -9,12 +9,14 @@ export function createLanguageModel(
   profile: ProviderProfile,
   apiKey: string,
   modelId = profile.model,
+  fetcher?: typeof fetch,
 ): LanguageModelV4 {
   const baseURL = normalizeProviderBaseUrl(profile.baseUrl);
   const common = {
     apiKey,
     baseURL,
     headers: profile.customHeaders,
+    fetch: fetcher,
   };
 
   switch (profile.protocol) {

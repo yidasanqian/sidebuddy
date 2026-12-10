@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { telemetryWebsiteId, trackTelemetry } from "../lib/telemetry";
 import {
   History,
   Maximize2,
@@ -54,6 +55,28 @@ export function ChatApp({
   const scrollRef = useRef<HTMLDivElement>(null);
   const atBottomRef = useRef(true);
   const previousCountRef = useRef(0);
+  const viewTracked = useRef(false);
+
+  useEffect(() => {
+    if (!telemetryWebsiteId || !initialized || viewTracked.current) return;
+    let inView = window === window.top;
+    const trackVisibleView = () => {
+      if (!inView || document.visibilityState !== "visible" || viewTracked.current) return;
+      viewTracked.current = true;
+      void trackTelemetry({ kind: "pageview", surface });
+    };
+    const observer = inView ? null : new IntersectionObserver(([entry]) => {
+      inView = entry?.isIntersecting === true;
+      trackVisibleView();
+    });
+    observer?.observe(document.documentElement);
+    trackVisibleView();
+    document.addEventListener("visibilitychange", trackVisibleView);
+    return () => {
+      observer?.disconnect();
+      document.removeEventListener("visibilitychange", trackVisibleView);
+    };
+  }, [initialized, surface]);
 
   const title =
     conversations.find((conversation) => conversation.id === activeConversationId)?.title ??

@@ -1,12 +1,13 @@
 import { defineConfig } from "wxt";
 import tailwindcss from "@tailwindcss/vite";
+import { z } from "zod";
 
 export default defineConfig({
   modules: ["@wxt-dev/module-react"],
   vite: () => ({
     plugins: [tailwindcss()],
   }),
-  manifest: {
+  manifest: () => ({
     name: "__MSG_extName__",
     description: "__MSG_extDescription__",
     default_locale: "en",
@@ -19,6 +20,7 @@ export default defineConfig({
       128: "icon/128.png",
     },
     optional_host_permissions: [
+      ...(z.uuid().safeParse(import.meta.env.WXT_UMAMI_WEBSITE_ID).success ? ["https://gateway.umami.is/*"] : []),
       "https://*/*",
       "http://localhost/*",
       "http://127.0.0.1/*",
@@ -55,6 +57,6 @@ export default defineConfig({
         matches: ["<all_urls>"],
       },
     ],
-  },
+  }),
 });
 
