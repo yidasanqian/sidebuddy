@@ -1,68 +1,88 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  DEFAULT_CHAT_WINDOW_BOUNDS,
-  loadChatWindowBounds,
   normalizeChatWindowBounds,
-  saveChatWindowBounds,
+  openChatWindowWithBounds,
 } from "../../src/lib/chatWindow";
 
-function createStorageArea(initial: Record<string, unknown> = {}) {
-  const values = new Map(Object.entries(initial));
-  return {
-    get: vi.fn(async (keys?: string | string[] | null) => {
-      if (keys === null || keys === undefined) {
-        return Object.fromEntries(values);
-      }
-      const requested = Array.isArray(keys) ? keys : [keys];
-      return Object.fromEntries(
-        requested
-          .filter((key) => values.has(key))
-          .map((key) => [key, values.get(key)]),
-      );
-    }),
-    set: vi.fn(async (next: Record<string, unknown>) => {
-      for (const [key, value] of Object.entries(next)) values.set(key, value);
-    }),
-    remove: vi.fn(async () => undefined),
+type WindowState = { id: number; width: number; height: number };
+
+function stubChrome(options: {
+  createdSize: { width: number; height: number };
+  honorUpdateAfterMs: number;
+}) {
+  let current: WindowState = { id: 1, ...options.createdSize };
+  let createdAt = Date.now();
+  const updates: { width?: number; height?: number }[] = [];
+
+  const chromeStub = {
+    windows: {
+      create: vi.fn(async () => {
+        createdAt = Date.now();
+        return { ...current };
+      }),
+      get: vi.fn(async () => ({ ...current })),
+      update: vi.fn(
+        async (
+          _id: number,
+          update: { width?: number; height?: number },
+        ) => {
+          updates.push(update);
+          if (Date.now() - createdAt >= options.honorUpdateAfterMs) {
+            current = {
+              id: current.id,
+              width: update.width ?? current.width,
+              height: update.height ?? current.height,
+            };
+          }
+          return { ...current };
+        },
+      ),
+    },
   };
+
+  return { chromeStub, updates, getCurrent: () => current };
 }
 
 describe("chat window bounds", () => {
-  let local: ReturnType<typeof createStorageArea>;
-
   beforeEach(() => {
-    local = createStorageArea();
-    vi.stubGlobal("chrome", {
-      storage: {
-        local,
-        session: createStorageArea(),
-      },
-    });
+    vi.useFakeTimers();
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 
   it("normalizes missing and out-of-range sizes", () => {
-    expect(normalizeChatWindowBounds(undefined)).toEqual(
-      DEFAULT_CHAT_WINDOW_BOUNDS,
-    );
-    expect(normalizeChatWindowBounds({ width: 100, height: 100 })).toEqual({
+    expect(normalizeChatWindowBounds(undefined)).toEqual({
+      width: 960,
+      height: 720,
+    });
+    expect(normalizeChatWindowBounds({ width: 10, height: 10 })).toEqual({
       width: 520,
       height: 420,
     });
-    expect(normalizeChatWindowBounds({ width: 12_000, height: "bad" })).toEqual({
-      width: 4096,
-      height: DEFAULT_CHAT_WINDOW_BOUNDS.height,
+    expect(normalizeChatWindowBounds({ width: 9_999, height: 9_999 })).toEqual({
+      width: 4_096,
+      height: 4_096,
     });
   });
 
-  it("persists the latest window size", async () => {
-    await saveChatWindowBounds({ width: 1120, height: 760 });
-    expect(await loadChatWindowBounds()).toEqual({
-      width: 1120,
-      height: 760,
+  it("retries the resize until the browser reports the stored size", async () => {
+    const { chromeStub, updates } = stubChrome({
+      createdSize: { width: 1_296, height: 854 },
+      honorUpdateAfterMs: 50,
     });
+    vi.stubGlobal("chrome", chromeStub);
+
+    const pending = openChatWindowWithBounds("chat.html", {
+      width: 1_200,
+      height: 900,
+    });
+    await vi.advanceTimersByTimeAsync(1_000);
+
+    await expect(pending).resolves.toBe(1);
+    expect(updates.length).toBeGreaterThan(0);
+    expect(updates.at(-1)).toMatchObject({ width: 1_200, height: 900 });
   });
 });

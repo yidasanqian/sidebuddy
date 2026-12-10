@@ -48,3 +48,61 @@ export async function saveChatWindowBounds(
     [STORAGE_KEYS.chatWindowBounds]: normalizeChatWindowBounds(bounds),
   });
 }
+
+const CREATE_SIZE_SETTLE_MS = 80;
+const CREATE_SIZE_RETRIES = 6;
+
+function waitForWindowCreated(): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, CREATE_SIZE_SETTLE_MS);
+  });
+}
+
+async function resizeCreatedWindow(
+  windowId: number,
+  bounds: ChatWindowBounds,
+): Promise<void> {
+  for (let attempt = 0; attempt < CREATE_SIZE_RETRIES; attempt += 1) {
+    try {
+      const current = await chrome.windows.get(windowId);
+      if (current.width === bounds.width && current.height === bounds.height) {
+        return;
+      }
+      await chrome.windows.update(windowId, {
+        state: "normal",
+        width: bounds.width,
+        height: bounds.height,
+      });
+      const updated = await chrome.windows.get(windowId);
+      if (updated.width === bounds.width && updated.height === bounds.height) {
+        return;
+      }
+    } catch {
+      return;
+    }
+    await waitForWindowCreated();
+  }
+}
+
+/**
+ * `windows.create` ignores the requested size in Chromium when a popup is
+ * created, and an update in the same task is also dropped. Resize only after
+ * the window has been created, retrying until the browser reports the size.
+ */
+export async function openChatWindowWithBounds(
+  url: string,
+  bounds: ChatWindowBounds,
+): Promise<number | undefined> {
+  const created = await chrome.windows.create({
+    url,
+    type: "popup",
+    width: bounds.width,
+    height: bounds.height,
+    focused: true,
+  });
+  if (created?.id === undefined) return undefined;
+
+  await waitForWindowCreated();
+  await resizeCreatedWindow(created.id, bounds);
+  return created.id;
+}

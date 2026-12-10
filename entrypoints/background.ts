@@ -2,6 +2,7 @@ import { createId } from "../src/lib/utils";
 import { STORAGE_KEYS } from "../src/lib/constants";
 import {
   loadChatWindowBounds,
+  openChatWindowWithBounds,
   saveChatWindowBounds,
   type ChatWindowBounds,
 } from "../src/lib/chatWindow";
@@ -179,14 +180,11 @@ async function openChatWindow(sourceTabId: number | null): Promise<void> {
   const params = new URLSearchParams();
   if (sourceTabId !== null) params.set("sourceTabId", String(sourceTabId));
   const suffix = params.size > 0 ? `?${params.toString()}` : "";
-  const created = await chrome.windows.create({
-    url: chrome.runtime.getURL(`chat.html${suffix}`),
-    type: "popup",
-    width: bounds.width,
-    height: bounds.height,
-    focused: true,
-  });
-  if (created?.id !== undefined) await trackChatWindow(created.id);
+  const windowId = await openChatWindowWithBounds(
+    chrome.runtime.getURL(`chat.html${suffix}`),
+    bounds,
+  );
+  if (windowId !== undefined) await trackChatWindow(windowId);
 }
 
 async function resolveFollowTabMode(): Promise<boolean> {
