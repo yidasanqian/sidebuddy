@@ -28,6 +28,7 @@ export const STORAGE_KEYS = {
   pendingAction: "pendingAction",
   tabSession: "tabSession",
   sidePanelOpenState: "sidePanelOpenState",
+  sidePanelWidth: "sidePanelWidth",
   chatWindowBounds: "chatWindowBounds",
   chatWindowIds: "chatWindowIds",
   floatingPosition: "floatingPosition",

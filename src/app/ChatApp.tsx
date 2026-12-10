@@ -10,9 +10,11 @@ import {
 import { toast } from "sonner";
 import { pendingActionStorageKey } from "../lib/storage/pending";
 import { openSettingsPage } from "../lib/open-settings";
+import { openContentSidePanel } from "../lib/contentPanel";
 import {
   openPreparedSidePanelForTab,
   openSidePanelForTab,
+  usesInPageSidePanel,
 } from "../lib/sidepanel";
 import { useChatStore } from "../stores/chat";
 import { useSettingsStore } from "../stores/settings";
@@ -141,6 +143,10 @@ export function ChatApp({
     try {
       const targetTabId = await resolveTargetTabId();
       if (!targetTabId) throw new Error("No target tab");
+      if (usesInPageSidePanel() && (await openContentSidePanel(targetTabId))) {
+        if (sourceTabId) await chrome.tabs.update(sourceTabId, { active: true });
+        return;
+      }
       try {
         await openPreparedSidePanelForTab(targetTabId);
       } catch {

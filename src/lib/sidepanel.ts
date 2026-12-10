@@ -44,6 +44,15 @@ export function supportsSidePanelClose(): boolean {
   return typeof chrome.sidePanel?.close === "function";
 }
 
+export function usesInPageSidePanel(): boolean {
+  return (
+    typeof chrome !== "undefined" &&
+    supportsProgrammaticSidePanelOpen() &&
+    typeof navigator !== "undefined" &&
+    /Edg\//.test(navigator.userAgent)
+  );
+}
+
 async function closeGlobalSidePanels(): Promise<void> {
   if (typeof chrome.sidePanel?.close !== "function") return;
   const windows = await chrome.windows.getAll();
@@ -63,6 +72,7 @@ export async function configureSidePanelMode(
   closeGlobalPanel = false,
 ): Promise<boolean> {
   const settings = await getSettings();
+  const followTab = settings.sidePanelFollowTab;
 
   if (!supportsProgrammaticSidePanelOpen()) {
     await chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
@@ -73,14 +83,21 @@ export async function configureSidePanelMode(
     return false;
   }
 
-  await chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: false });
-
-  if (settings.sidePanelFollowTab) {
+  if (followTab) {
     if (closeGlobalPanel) await closeGlobalSidePanels();
-    await chrome.sidePanel.setOptions({ enabled: false });
+    if (usesInPageSidePanel()) {
+      await chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: false });
+      await chrome.sidePanel.setOptions({ enabled: false });
+      return true;
+    }
+
+    await chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
+    await chrome.sidePanel.setOptions({ path: SIDEPANEL_PAGE, enabled: true });
     return true;
   }
 
+  await closeGlobalSidePanels();
+  await chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
   await chrome.sidePanel.setOptions({
     path: SIDEPANEL_PAGE,
     enabled: true,

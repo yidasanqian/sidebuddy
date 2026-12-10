@@ -14,7 +14,7 @@ SideBuddy is an independent Manifest V3 browser extension.
 
 ## Features
 
-- **Per-tab sidebar chat**: Click the extension icon to open or close `chrome.sidePanel` for the current tab. Switching tabs hides the sidebar; switching back restores that tab's conversation, draft and page-context state. You can turn this off in settings for one shared sidebar across tabs.
+- **Per-tab sidebar chat**: Click the extension icon to open or close SideBuddy's sidebar for the current tab. In Edge it uses an in-page sidebar whose edge can be dragged and whose width is restored; in Chrome it uses the native side panel so the page always reflows. Switching tabs hides the sidebar; switching back restores that tab's conversation, draft and page-context state. You can turn this off in settings for one shared sidebar across tabs.
 - **Four native protocols**: Use Vercel AI SDK 7 `streamText` to connect to OpenAI Responses, OpenAI Chat Completions, Anthropic Messages, and Gemini.
 - **BYOK**: API keys stay in local extension storage. With "This session only", keys are cleared when the browser restarts.
 - **Current-page context**: Enable "Read this page" per conversation. Readability and Turndown extract the main content only when you send a message; the option is off by default.

@@ -10,6 +10,10 @@ export default defineContentScript({
   async main(ctx) {
     if (location.protocol !== "http:" && location.protocol !== "https:") return;
 
+    // A reload of the extension leaves the previous UI mounted but orphaned;
+    // drop it before mounting the fresh instance.
+    document.querySelector("sidebuddy-ui")?.remove();
+
     chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       if (isGetPageMetaMessage(message)) {
         sendResponse({ ok: true, meta: getPageMeta() });

@@ -14,7 +14,7 @@ SideBuddy 是一个独立的 Manifest V3 浏览器扩展。
 
 ## 功能
 
-- **按标签页独立边栏**：点击扩展图标打开或关闭当前标签页的 `chrome.sidePanel`。切到其他标签页时边栏隐藏，切回时恢复该标签页的对话、草稿和页面上下文；可在设置中关闭，改为跨标签页共享同一侧边栏。
+- **按标签页独立边栏**：点击扩展图标打开或关闭当前标签页的 SideBuddy 边栏。Edge 使用可拖拽、可记住宽度的网页内边栏；Chrome 使用原生侧栏，确保网页始终正确重排。切到其他标签页时边栏隐藏，切回时恢复该标签页的对话、草稿和页面上下文；可在设置中关闭，改为跨标签页共享同一侧边栏。
 - **四种原生协议**：基于 Vercel AI SDK 7 的 `streamText`，统一接入 OpenAI Responses、OpenAI Chat Completions、Anthropic Messages 和 Gemini。
 - **BYOK**：API Key 只保存在本机扩展存储；可选择“仅本次会话”，浏览器重启后自动清除。
 - **当前页上下文**：按会话开启“读取此页”，使用 Readability + Turndown 提取正文；默认关闭，发送时才读取。

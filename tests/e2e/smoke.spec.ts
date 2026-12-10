@@ -51,15 +51,15 @@ test("loads the extension pages and content UI", async () => {
     }));
     await expect
       .poll(async () => (await floatingButton.boundingBox())?.x ?? -1)
-      .toBe(originalViewport.width - 44);
+      .toBe(originalViewport.width - 40);
     await expect(floatingButton).toHaveAttribute("data-dock-side", "right");
     const defaultBox = await floatingButton.boundingBox();
-    expect(defaultBox?.width).toBe(44);
-    expect(defaultBox?.height).toBe(64);
+    expect(defaultBox?.width).toBe(40);
+    expect(defaultBox?.height).toBe(48);
     await page.setViewportSize({ width: 900, height: originalViewport.height });
     await expect
       .poll(async () => (await floatingButton.boundingBox())?.x ?? -1)
-      .toBe(900 - 44);
+      .toBe(900 - 40);
     await page.setViewportSize(originalViewport);
     await page.evaluate(() => {
       const target = document.querySelector("p");
@@ -230,33 +230,13 @@ test("loads the extension pages and content UI", async () => {
     expect(sidePanelOptions?.path).toMatch(/^sidepanel\.html\?tabId=\d+$/);
 
     await page.bringToFront();
-    const floatingTabId = await options.evaluate(async () => {
-      const [tab] = await chrome.tabs.query({
-        active: true,
-        currentWindow: true,
-      });
-      return tab?.id;
-    });
-    expect(typeof floatingTabId).toBe("number");
     const fallbackPagePromise = context
       .waitForEvent("page", { timeout: 2_000 })
       .catch(() => null);
     await page.getByRole("button", { name: "Open in sidebar" }).click();
     const fallbackPage = await fallbackPagePromise;
     expect(fallbackPage?.url() ?? "").not.toContain("/chat.html");
-    await expect
-      .poll(async () =>
-        options.evaluate(async () => {
-          const stored = await chrome.storage.session.get(
-            "sidePanelOpenState",
-          );
-          return (
-            (stored.sidePanelOpenState as { tabs?: number[] } | undefined)
-              ?.tabs ?? []
-          );
-        }),
-      )
-      .toContain(floatingTabId);
+    await expect(page.locator("[data-sidebuddy-panel]")).toBeVisible();
 
     const closeFallbackPagePromise = context
       .waitForEvent("page", { timeout: 2_000 })
@@ -264,19 +244,7 @@ test("loads the extension pages and content UI", async () => {
     await page.getByRole("button", { name: "Open in sidebar" }).click();
     const closeFallbackPage = await closeFallbackPagePromise;
     expect(closeFallbackPage?.url() ?? "").not.toContain("/chat.html");
-    await expect
-      .poll(async () =>
-        options.evaluate(async () => {
-          const stored = await chrome.storage.session.get(
-            "sidePanelOpenState",
-          );
-          return (
-            (stored.sidePanelOpenState as { tabs?: number[] } | undefined)
-              ?.tabs ?? []
-          );
-        }),
-      )
-      .not.toContain(floatingTabId);
+    await expect(page.locator("[data-sidebuddy-panel]")).toBeHidden();
 
     const firstChatWindowPromise = context.waitForEvent("page");
     await sidepanel.evaluate(async () => {

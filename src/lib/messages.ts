@@ -31,6 +31,24 @@ export type OpenChatWindowMessage = {
   sourceTabId: number | null;
 };
 
+export type GetTabContextMessage = {
+  type: "GET_TAB_CONTEXT";
+};
+
+export type ToggleSidePanelMessage = {
+  type: "TOGGLE_SIDE_PANEL";
+  tabId?: number;
+};
+
+export type OpenSidePanelMessage = {
+  type: "OPEN_SIDE_PANEL";
+  tabId: number;
+};
+
+export type SidePanelContentResponse =
+  | { handled: true; open: boolean }
+  | { handled: false };
+
 export type PageContextResponse =
   | { ok: true; context: PageContext }
   | { ok: false; error: string };
@@ -84,6 +102,39 @@ export function isOpenChatWindowMessage(
     value !== null &&
     "type" in value &&
     (value as { type: unknown }).type === "OPEN_CHAT_WINDOW"
+  );
+}
+
+export function isGetTabContextMessage(
+  value: unknown,
+): value is GetTabContextMessage {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "type" in value &&
+    (value as { type: unknown }).type === "GET_TAB_CONTEXT"
+  );
+}
+
+export function isToggleSidePanelMessage(
+  value: unknown,
+): value is ToggleSidePanelMessage {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "type" in value &&
+    (value as { type: unknown }).type === "TOGGLE_SIDE_PANEL"
+  );
+}
+
+export function isOpenSidePanelMessage(
+  value: unknown,
+): value is OpenSidePanelMessage {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "type" in value &&
+    (value as { type: unknown }).type === "OPEN_SIDE_PANEL"
   );
 }
 

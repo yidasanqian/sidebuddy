@@ -11,7 +11,7 @@ export default defineConfig({
     description: "__MSG_extDescription__",
     default_locale: "en",
     minimum_chrome_version: "142",
-    permissions: ["sidePanel", "storage", "contextMenus"],
+    permissions: ["sidePanel", "storage", "contextMenus", "scripting", "activeTab"],
     icons: {
       16: "icon/16.png",
       32: "icon/32.png",
@@ -43,6 +43,18 @@ export default defineConfig({
         description: "Open the SideBuddy sidebar",
       },
     },
+    web_accessible_resources: [
+      {
+        resources: [
+          "sidepanel.html",
+          "chunks/*",
+          "assets/*",
+          "icon/*",
+          "_locales/*",
+        ],
+        matches: ["<all_urls>"],
+      },
+    ],
   },
 });
 

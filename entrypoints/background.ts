@@ -21,6 +21,7 @@ import {
   sidePanelConsumerIdForTab,
   supportsProgrammaticSidePanelOpen,
   supportsSidePanelClose,
+  usesInPageSidePanel,
 } from "../src/lib/sidepanel";
 import {
   clearTabChatSessions,
@@ -28,6 +29,11 @@ import {
   migrateTabChatSession,
 } from "../src/lib/storage/tabSessions";
 import {
+  openContentSidePanel,
+  toggleContentSidePanel,
+} from "../src/lib/contentPanel";
+import {
+  isGetTabContextMessage,
   isOpenWithPageMessage,
   isOpenWithSelectionMessage,
   isOpenChatWindowMessage,
@@ -204,7 +210,9 @@ async function prepareAllTabsForSidePanel(): Promise<void> {
 async function configureSidePanel(closeGlobalPanel = false): Promise<void> {
   try {
     followTabMode = await configureSidePanelMode(closeGlobalPanel);
-    if (followTabMode) await prepareAllTabsForSidePanel();
+    if (followTabMode && !usesInPageSidePanel()) {
+      await prepareAllTabsForSidePanel();
+    }
   } catch (error) {
     console.warn("SideBuddy: unable to configure the side panel", error);
   }
@@ -267,6 +275,13 @@ async function openSidebar(
   tabId: number,
   windowId: number,
 ): Promise<boolean> {
+  if (
+    (await resolveFollowTabMode()) &&
+    usesInPageSidePanel() &&
+    (await openContentSidePanel(tabId))
+  ) {
+    return true;
+  }
   try {
     await openPreparedSidePanelForTab(tabId);
     await trackOpenedPanel(tabId, windowId);
@@ -294,7 +309,11 @@ async function toggleSidebarWithFallback(
   tabId: number,
   windowId: number,
 ): Promise<void> {
-  const followTab = followTabMode;
+  const followTab = await resolveFollowTabMode();
+  if (followTab && usesInPageSidePanel()) {
+    const contentPanelOpen = await toggleContentSidePanel(tabId);
+    if (contentPanelOpen !== null) return;
+  }
 
   if (openStateLoaded && supportsSidePanelClose()) {
     if (followTab !== false && openPanelTabs.has(tabId)) {
@@ -309,6 +328,33 @@ async function toggleSidebarWithFallback(
   }
 
   await openSidebarWithFallback(tabId, windowId);
+}
+
+function toggleNativeSidePanelFromGesture(
+  tabId: number,
+  windowId: number,
+): void {
+  const followTab = followTabMode ?? true;
+  const panelIsOpen = followTab
+    ? openPanelTabs.has(tabId)
+    : openPanelWindows.has(windowId);
+
+  if (openStateLoaded && panelIsOpen && supportsSidePanelClose()) {
+    markPanelClosed(followTab ? tabId : null, windowId);
+    void chrome.sidePanel
+      .close(followTab ? { tabId } : { windowId })
+      .catch(() => undefined);
+    return;
+  }
+
+  // Keep this call in the content-script message's user-gesture turn. Awaiting
+  // settings or tab preparation first makes Chrome reject sidePanel.open().
+  const opening = followTab
+    ? chrome.sidePanel.open({ tabId })
+    : chrome.sidePanel.open({ windowId });
+  void opening.then(() => trackOpenedPanel(tabId, windowId)).catch((error) => {
+    console.warn("SideBuddy: unable to open the native side panel", error);
+  });
 }
 
 async function openWithPending(
@@ -397,26 +443,29 @@ export default defineBackground(() => {
 
   chrome.commands.onCommand.addListener((command) => {
     if (command !== "open-sidebar") return;
-    void chrome.tabs.query({ active: true, currentWindow: true }).then(async ([tab]) => {
-      if (tab?.id !== undefined) {
-        await toggleSidebarWithFallback(tab.id, tab.windowId);
-      }
+    chrome.tabs.query({ active: true, currentWindow: true }, ([tab]) => {
+      if (tab?.id === undefined) return;
+      void toggleSidebarWithFallback(tab.id, tab.windowId);
     });
   });
 
   chrome.action.onClicked.addListener((tab) => {
-    if (tab.id === undefined || !supportsProgrammaticSidePanelOpen()) return;
+    if (tab.id === undefined) return;
     void toggleSidebarWithFallback(tab.id, tab.windowId);
   });
 
   chrome.tabs.onCreated.addListener((tab) => {
-    if (tab.id !== undefined && followTabMode === true) {
+    if (
+      tab.id !== undefined &&
+      followTabMode === true &&
+      !usesInPageSidePanel()
+    ) {
       void prepareSidePanelForTab(tab.id, true);
     }
   });
 
   chrome.tabs.onActivated.addListener(({ tabId }) => {
-    if (followTabMode === true) {
+    if (followTabMode === true && !usesInPageSidePanel()) {
       void prepareSidePanelForTab(tabId, true);
     }
   });
@@ -454,7 +503,15 @@ export default defineBackground(() => {
     }
   });
 
-  chrome.runtime.onMessage.addListener((message: unknown, sender) => {
+  chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) => {
+    if (isGetTabContextMessage(message)) {
+      sendResponse({
+        tabId: sender.tab?.id ?? null,
+        windowId: sender.tab?.windowId ?? null,
+      });
+      return;
+    }
+
     if (isOpenChatWindowMessage(message)) {
       void openChatWindow(message.sourceTabId).catch((error) => {
         console.warn("SideBuddy: unable to open the chat window", error);
@@ -477,6 +534,10 @@ export default defineBackground(() => {
     if (isOpenWithPageMessage(message)) {
       const tab = sender.tab;
       if (!tab || tab.id === undefined) return;
+      if (!usesInPageSidePanel() && supportsProgrammaticSidePanelOpen()) {
+        toggleNativeSidePanelFromGesture(tab.id, tab.windowId);
+        return;
+      }
       void toggleSidebarWithFallback(tab.id, tab.windowId);
     }
   });
@@ -499,7 +560,7 @@ export default defineBackground(() => {
     void clearPendingActionsForTab(removedTabId);
     void markStaleStreamingMessages(`sidepanel:tab:${removedTabId}`);
     void markStaleStreamingMessages(`chat:tab:${removedTabId}`);
-    if (followTabMode === true) {
+    if (followTabMode === true && !usesInPageSidePanel()) {
       void prepareSidePanelForTab(addedTabId, true);
     }
   });

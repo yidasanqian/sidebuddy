@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
@@ -17,7 +18,25 @@ import {
   type LauncherPosition,
 } from "../../lib/launcher";
 import { getSettings } from "../../lib/storage/settings";
+import {
+  DEFAULT_SIDE_PANEL_WIDTH,
+  loadSidePanelWidth,
+  normalizePreferredSidePanelWidth,
+  normalizeSidePanelWidth,
+  saveSidePanelWidth,
+} from "../../lib/sidePanelWidth";
+import {
+  applySidePanelPageSpace,
+  clearSidePanelPageSpace,
+} from "../../lib/sidePanelSpace";
+import {
+  isOpenSidePanelMessage,
+  isToggleSidePanelMessage,
+  type SidePanelContentResponse,
+} from "../../lib/messages";
+import { usesInPageSidePanel } from "../../lib/sidepanel";
 import { BrandGlyph, BrandMark } from "../ui/brand-mark";
+import { SidePanelFrame } from "./SidePanelFrame";
 import type { AppSettings, SelectionAction } from "../../types/chat";
 
 type Position = { left: number; top: number };
@@ -93,7 +112,13 @@ function SelectionToolbar({
   );
 }
 
-function DockLauncher({ onOpen }: { onOpen: () => void }) {
+function DockLauncher({
+  onOpen,
+  rightInset,
+}: {
+  onOpen: () => void;
+  rightInset: number;
+}) {
   const { t } = useTranslation();
   const [position, setPosition] = useState<LauncherPosition>(() =>
     defaultLauncherPosition(window.innerHeight),
@@ -107,6 +132,7 @@ function DockLauncher({ onOpen }: { onOpen: () => void }) {
     startTop: number;
     moved: boolean;
   } | null>(null);
+  const viewportWidth = Math.max(0, window.innerWidth - rightInset);
 
   useEffect(() => {
     let active = true;
@@ -163,7 +189,7 @@ function DockLauncher({ onOpen }: { onOpen: () => void }) {
     if (Math.abs(dx) > 3 || Math.abs(dy) > 3) drag.moved = true;
     if (!drag.moved) return;
     const geometry = DEFAULT_LAUNCHER_GEOMETRY;
-    const maxLeft = Math.max(0, window.innerWidth - geometry.width);
+    const maxLeft = Math.max(0, viewportWidth - geometry.width);
     const maxTop = Math.max(
       geometry.margin,
       window.innerHeight - geometry.height - geometry.margin,
@@ -180,7 +206,7 @@ function DockLauncher({ onOpen }: { onOpen: () => void }) {
     dragRef.current = null;
     if (drag.moved) {
       const next: LauncherPosition = {
-        side: sideForClientX(event.clientX, window.innerWidth),
+        side: sideForClientX(event.clientX, viewportWidth),
         top: clampLauncherTop(
           event.clientY - DEFAULT_LAUNCHER_GEOMETRY.height / 2,
           window.innerHeight,
@@ -197,7 +223,7 @@ function DockLauncher({ onOpen }: { onOpen: () => void }) {
 
   const rect =
     dragPosition ??
-    launcherRect(position, window.innerWidth, window.innerHeight);
+    launcherRect(position, viewportWidth, window.innerHeight);
   const docked = dragPosition === null;
   let edgeStyle: { left?: number; right?: number };
   if (dragPosition) {
@@ -205,7 +231,7 @@ function DockLauncher({ onOpen }: { onOpen: () => void }) {
   } else if (position.side === "left") {
     edgeStyle = { left: 0 };
   } else {
-    edgeStyle = { right: 0 };
+    edgeStyle = { right: rightInset };
   }
   return (
     <button
@@ -242,13 +268,125 @@ function DockLauncher({ onOpen }: { onOpen: () => void }) {
 export function ContentApp() {
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [selection, setSelection] = useState<SelectionState | null>(null);
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [panelWidth, setPanelWidth] = useState(DEFAULT_SIDE_PANEL_WIDTH);
+  const [tabId, setTabId] = useState<number | null>(null);
+  const panelOpenRef = useRef(false);
+  const panelWidthRef = useRef(DEFAULT_SIDE_PANEL_WIDTH);
+  const preferredWidthRef = useRef(DEFAULT_SIDE_PANEL_WIDTH);
+  const settingsRef = useRef<AppSettings | null>(null);
+  const tabIdRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void chrome.runtime
+      .sendMessage({ type: "GET_TAB_CONTEXT" })
+      .then((response: unknown) => {
+        if (!active || !response || typeof response !== "object") return;
+        const nextTabId = (response as { tabId?: unknown }).tabId;
+        if (
+          typeof nextTabId === "number" &&
+          Number.isInteger(nextTabId) &&
+          nextTabId > 0
+        ) {
+          tabIdRef.current = nextTabId;
+          setTabId(nextTabId);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const applyWidth = (next: number) => {
+      panelWidthRef.current = next;
+      setPanelWidth(next);
+    };
+    void loadSidePanelWidth(window.innerWidth).then((next) => {
+      if (!active) return;
+      preferredWidthRef.current = normalizePreferredSidePanelWidth(next);
+      applyWidth(next);
+    });
+    const onStorageChange = (
+      changes: Record<string, chrome.storage.StorageChange>,
+      areaName: string,
+    ) => {
+      const change = changes[STORAGE_KEYS.sidePanelWidth];
+      if (areaName !== "local" || !change) return;
+      preferredWidthRef.current = normalizePreferredSidePanelWidth(
+        change.newValue,
+      );
+      applyWidth(
+        normalizeSidePanelWidth(preferredWidthRef.current, window.innerWidth),
+      );
+    };
+    const onResize = () => {
+      applyWidth(
+        normalizeSidePanelWidth(preferredWidthRef.current, window.innerWidth),
+      );
+    };
+    chrome.storage.onChanged.addListener(onStorageChange);
+    window.addEventListener("resize", onResize);
+    return () => {
+      active = false;
+      chrome.storage.onChanged.removeListener(onStorageChange);
+      window.removeEventListener("resize", onResize);
+    };
+  }, []);
+
+  useEffect(() => {
+    const listener = (
+      message: unknown,
+      sender: chrome.runtime.MessageSender,
+      sendResponse: (response: SidePanelContentResponse) => void,
+    ) => {
+      if (!isToggleSidePanelMessage(message) && !isOpenSidePanelMessage(message)) {
+        return false;
+      }
+      if (settingsRef.current && !settingsRef.current.sidePanelFollowTab) {
+        sendResponse({ handled: false });
+        return false;
+      }
+      const senderTabId = sender.tab?.id;
+      const nextTabId = isOpenSidePanelMessage(message)
+        ? message.tabId
+        : message.tabId ?? tabIdRef.current ?? senderTabId ?? null;
+      if (nextTabId === null) {
+        sendResponse({ handled: false });
+        return false;
+      }
+      if (tabIdRef.current !== nextTabId) {
+        tabIdRef.current = nextTabId;
+        setTabId(nextTabId);
+      }
+      const nextOpen = isToggleSidePanelMessage(message)
+        ? !panelOpenRef.current
+        : true;
+      panelOpenRef.current = nextOpen;
+      setPanelOpen(nextOpen);
+      sendResponse({ handled: true, open: nextOpen });
+      return false;
+    };
+    chrome.runtime.onMessage.addListener(listener);
+    return () => {
+      chrome.runtime.onMessage.removeListener(listener);
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
     void getSettings().then((next) => {
       if (!active) return;
+      settingsRef.current = next;
       setSettings(next);
       void i18n.changeLanguage(next.language);
+      if (!next.sidePanelFollowTab && panelOpenRef.current) {
+        panelOpenRef.current = false;
+        setPanelOpen(false);
+      }
     });
     const listener = (
       changes: Record<string, chrome.storage.StorageChange>,
@@ -256,8 +394,13 @@ export function ContentApp() {
     ) => {
       if (areaName !== "local" || !changes.settings) return;
       void getSettings().then((next) => {
+        settingsRef.current = next;
         setSettings(next);
         void i18n.changeLanguage(next.language);
+        if (!next.sidePanelFollowTab && panelOpenRef.current) {
+          panelOpenRef.current = false;
+          setPanelOpen(false);
+        }
       });
     };
     chrome.storage.onChanged.addListener(listener);
@@ -295,9 +438,12 @@ export function ContentApp() {
           return;
         }
         const estimatedWidth = 404;
+        const availableWidth = panelOpenRef.current
+          ? Math.max(0, window.innerWidth - panelWidthRef.current)
+          : window.innerWidth;
         const left = Math.min(
           Math.max(8, rect.left + rect.width / 2 - estimatedWidth / 2),
-          Math.max(8, window.innerWidth - estimatedWidth - 8),
+          Math.max(8, availableWidth - estimatedWidth - 8),
         );
         const above = rect.top > 90;
         const top = above ? rect.top - 8 : rect.bottom + 8;
@@ -324,17 +470,52 @@ export function ContentApp() {
     };
   }, [settings?.selectionToolbarEnabled]);
 
+  useLayoutEffect(() => {
+    if (!panelOpen) return;
+    applySidePanelPageSpace(panelWidth);
+    return () => {
+      clearSidePanelPageSpace();
+    };
+  }, [panelOpen, panelWidth]);
+
   if (!settings) return null;
 
   return (
     <>
       {settings.floatingBallEnabled ? (
         <DockLauncher
+          rightInset={panelOpen ? panelWidth : 0}
           onOpen={() => {
+            if (
+              usesInPageSidePanel() &&
+              settings.sidePanelFollowTab &&
+              tabId !== null
+            ) {
+              const nextOpen = !panelOpenRef.current;
+              panelOpenRef.current = nextOpen;
+              setPanelOpen(nextOpen);
+              return;
+            }
             void chrome.runtime.sendMessage({
               type: "OPEN_WITH_PAGE",
               page: { title: document.title, url: location.href },
             });
+          }}
+        />
+      ) : null}
+      {panelOpen && tabId !== null ? (
+        <SidePanelFrame
+          tabId={tabId}
+          width={panelWidth}
+          onWidthChange={(nextWidth) => {
+            panelWidthRef.current = nextWidth;
+            setPanelWidth(nextWidth);
+          }}
+          onWidthCommit={(nextWidth) => {
+            preferredWidthRef.current = normalizePreferredSidePanelWidth(
+              nextWidth,
+            );
+            void saveSidePanelWidth(preferredWidthRef.current);
           }}
         />
       ) : null}

@@ -21,6 +21,7 @@ SideBuddy is a browser extension that provides a bring-your-own-key AI sidebar. 
 | Per-tab sidebar session (current conversation, draft, selection, page-context toggle) | `chrome.storage.local` | Restore the sidebar when returning to a tab; cleared on browser startup or “Clear all local data” |
 | Side tab position | `chrome.storage.local` | Restore the user's chosen side and height |
 | Full-page chat window width and height | `chrome.storage.local` | Reopen the chat window at the last size |
+| Sidebar width | `chrome.storage.local` | Reopen the in-page sidebar at the last width |
 | Pending selection/page action | `chrome.storage.session` | Prefill the matching sidebar or chat tab after a user action |
 
 API keys are stored in plain text in extension storage. Users on shared devices should choose the session-only option or clear local data when finished.

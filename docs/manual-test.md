@@ -27,6 +27,9 @@ Run after `pnpm build` and load `.output/chrome-mv3` in `edge://extensions`.
 ## Sidebar chat
 
 - [ ] Click the toolbar icon; the sidebar opens for the active tab.
+- [ ] When the sidebar opens, the webpage content reflows into the remaining width instead of being covered.
+- [ ] Drag the sidebar's left edge to resize it; the webpage follows the new width, and close/reopen restores the same width.
+- [ ] In Chrome, the toolbar icon opens the native side panel, and no in-page overlay covers the page.
 - [ ] Click the toolbar icon again; the sidebar closes.
 - [ ] `Ctrl+Shift+Y` opens the sidebar.
 - [ ] Send a short prompt and confirm streaming text appears.
