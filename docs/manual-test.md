@@ -83,7 +83,18 @@ Run after `pnpm build` and load `.output/chrome-mv3` in `edge://extensions`.
 
 ## Privacy and cleanup
 
+- [ ] Build without `WXT_UMAMI_WEBSITE_ID`; usage-statistics controls are absent and no Umami request occurs.
+- [ ] Build with a valid public Umami Cloud Website ID; the initial settings notice offers enable and decline choices. Before choosing, no installation ID or statistics request exists.
+- [ ] Decline or close the notice; statistics remain off. Retry from “Privacy & about”. Reject the host permission and confirm chat still works with statistics off.
+- [ ] Enable and grant access to `gateway.umami.is`; one random local installation ID survives concurrent settings windows and a browser restart.
+- [ ] In Edge and Chrome, open sidebar and standalone chat; each initialized visible page instance reports one fixed virtual path, without duplicate reports from React StrictMode or background panel events.
+- [ ] With mocked model responses, confirm one `chat_request_finished` per actual request for success, failure, and user stop; retries count as new requests. Inspect the body for only documented fields.
+- [ ] Confirm no keys, conversation text, page text, selections, browsing URLs, provider URLs, model names, or raw error responses appear in statistics requests.
+- [ ] Block or time out the Umami request; chat and settings still work. Revoke the optional permission and confirm reporting stops.
+- [ ] Disable statistics with a request in progress; cancellation is attempted and the local ID is deleted. Re-enable and confirm a new ID is created.
 - [ ] Clear all local data; conversations, keys and settings are gone.
+- [ ] After clearing, statistics are off and the installation ID is gone; previously accepted Cloud events remain subject to Cloud retention.
+- [ ] In a test Cloud website, inspect the Chinese dashboard for virtual pageviews and request-event properties. On another active day, inspect the native return-visitor trend, without interpreting it as exact installation-level retention.
 - [ ] Confirm no real API key exists in the repository or built package.
 - [ ] Confirm the built package has no remote script URLs.
 

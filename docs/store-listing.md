@@ -21,7 +21,7 @@ SideBuddy puts a focused AI assistant in the Microsoft Edge sidebar.
 - Use the edge-docked side tab or `Ctrl+Shift+Y`.
 - Open the same chat in a full-page tab when you need more room.
 
-SideBuddy has no account, no developer server, no telemetry and no remote code. API keys and conversations remain in the browser.
+SideBuddy has no account, model proxy server, or remote code. API keys and conversations remain in the browser. Optional usage statistics through a usage statistics service stay off until you explicitly agree; you can disable them in “Privacy & about” at any time. Statistics include fixed chat-interface paths, a random installation ID, extension version, and request protocol, duration, outcome, and error category. They exclude conversation content, keys, page content, selections, actual browsing URLs, provider addresses, model names, and raw errors. The statistics service receives connection IP and browser headers and derives visitor, browser, and approximate location statistics.
 
 ## Category
 
@@ -42,14 +42,16 @@ Provide a bring-your-own-key AI chat assistant in the Microsoft Edge sidebar, wi
 - **contextMenus**: provide right-click actions for pages and selected text.
 - **Host access / content scripts**: show the edge-docked side tab and selection toolbar, and extract page content only after a user action.
 - **Optional API host access**: connect to the model endpoint configured by the user.
+- **Optional `https://gateway.umami.is/*` access**: requested only when the user enables usage statistics.
 
 ## Data usage disclosure
 
 - API keys: stored locally; sent only to the configured model endpoint.
 - Page content and selected text: sent only to the configured model endpoint when the user sends a message with context enabled.
 - Conversation history: stored locally in IndexedDB.
-- Developer collection: none.
-- Analytics/telemetry: none.
+- Developer collection: optional usage and reliability statistics received through a usage statistics service only after consent and permission; no browsing content or model credentials.
+- Analytics/telemetry: random installation ID, fixed virtual pageviews (`/sidepanel`, `/chat`), extension version, interface type, model protocol, request duration, result, and fixed error category. The statistics service also processes connection IP and browser headers to derive visitor/session, device/browser, and approximate location information.
+- User control: first-use consent notice and a persistent off switch in “Privacy & about”; disabling deletes the local random ID and stops future reporting, but does not delete Cloud history. The statistics service retains data for six months.
 - Remote code: none. All JavaScript is bundled in the extension package.
 
 ## Store assets
@@ -71,6 +73,11 @@ Privacy policy URL: `<HOSTED_PRIVACY_URL>`
 - [ ] At least one screenshot at the required size
 - [ ] Permission justifications copied into Partner Center
 - [ ] Remote-code declaration set to “No”
+- [ ] Umami Cloud Website ID configured for the release build, or statistics omitted entirely
+- [ ] Usage-statistics disclosure and third-party processing categories accurately declared in Partner Center
+- [ ] Verify no statistics requests or installation ID before consent or after permission rejection
+- [ ] Verify disabling statistics and clearing local data stop reporting and remove the local ID
+- [ ] Verify Umami Chinese dashboard receives only the documented fields; verify return-visitor trends after a subsequent active day
 - [ ] Test a clean install with no provider configured
 - [ ] Test a real provider with a small request
 - [ ] Do not include API keys, `.env` files or test credentials

@@ -23,7 +23,7 @@ SideBuddy is an independent Manifest V3 browser extension.
 - **Local history**: Store conversations and messages in IndexedDB, with search, rename, delete, and clear.
 - **Prompt library**: Use built-in prompts for summaries, translation, rewriting, explanations, and action items, or add custom templates.
 - **Full-page chat window**: Open the same chat interface in a resizable standalone window; SideBuddy remembers its last width and height and shares history with the sidebar.
-- **No telemetry**: No account, developer server, analytics, or remote code.
+- **Optional usage statistics**: Choose whether to share limited usage statistics. Statistics stay off until you agree; you can turn them off at any time. There is no account or remote code.
 
 ## Installation
 
@@ -85,7 +85,10 @@ Custom Base URLs are supported, but the proxy must implement the selected protoc
 - API keys are stored in plain text in `chrome.storage.local`, or only in `chrome.storage.session`.
 - Page content and selected text are sent only to the model endpoint you configure, and only when you send a message.
 - Conversation history stays in local IndexedDB and is never uploaded to a developer server.
-- The extension loads no remote scripts, uses no CDN, and injects no analytics SDK.
+- In builds with usage statistics configured, settings explain optional usage statistics before you enable them. Enabling requests access only to the statistics service and creates a random installation ID locally.
+- Statistics contain fixed chat-interface paths and request results, protocol, duration, and extension version. They exclude API keys, conversations, page content, selections, real page URLs, provider URLs, model names, and raw errors. The statistics service can derive browser and approximate location information from the connection IP and request headers.
+- Turn statistics off in **Settings → Privacy & about** to stop further reporting and delete the local ID. This does not delete data already received by the statistics service.
+- The extension loads no remote scripts or CDN assets. The bundled extension code sends statistics directly to the service. See the [privacy policy](docs/privacy.md).
 
 See [docs/privacy.md](docs/privacy.md) for details.
 
@@ -103,6 +106,20 @@ pnpm zip
 ```
 
 Stack: WXT 0.21.5, React 19, TypeScript, Tailwind CSS 4, Zustand, IndexedDB (`idb`), Vercel AI SDK 7, and Radix UI.
+
+### Configure optional usage statistics
+
+Create an Umami Cloud website and set its public Website ID in `.env.local` before building. [Umami Cloud](https://cloud.umami.is/)
+
+```dotenv
+WXT_UMAMI_WEBSITE_ID=<website-uuid>
+```
+
+The variable accepts the public collection identifier. Without a configured Website ID, the statistics controls are hidden and no statistics are reported. A configured build still requires user consent and the optional host permission before reporting to `https://gateway.umami.is/api/send`.
+
+The Cloud Hobby plan currently includes 100,000 events per month and six months of retention. [Umami pricing](https://umami.is/pricing)
+
+The `/sidepanel` and `/chat` virtual pageviews show interface usage. The `chat_request_finished` event records successful, failed, or user-stopped requests. Calculate success rate as successful requests divided by successful plus failed requests. Use native visitor and retention reports to track trends because changing networks, browsers, or identifier salts can split one installation into multiple visitors.
 
 Core structure:
 
