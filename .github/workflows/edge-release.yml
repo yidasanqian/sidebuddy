@@ -1,0 +1,87 @@
+name: Edge release
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: Package for first submission, or submit an existing product update for review
+        type: choice
+        options:
+          - package
+          - submit-update
+        default: package
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: edge-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.28.7
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Unit and integration tests
+        run: pnpm test
+
+      - name: Prepare Edge submission
+        run: pnpm release:edge
+        env:
+          WXT_UMAMI_WEBSITE_ID: ${{ vars.WXT_UMAMI_WEBSITE_ID }}
+
+      - name: Upload submission materials
+        uses: actions/upload-artifact@v4
+        with:
+          name: sidebuddy-edge-submission
+          path: .output/edge-submission
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Submit existing product update for review
+        if: inputs.action == 'submit-update'
+        env:
+          EDGE_PRODUCT_ID: ${{ secrets.EDGE_PRODUCT_ID }}
+          EDGE_CLIENT_ID: ${{ secrets.EDGE_CLIENT_ID }}
+          EDGE_API_KEY: ${{ secrets.EDGE_API_KEY }}
+        run: |
+          test -n "$EDGE_PRODUCT_ID" && test -n "$EDGE_CLIENT_ID" && test -n "$EDGE_API_KEY" || {
+            echo "Configure EDGE_PRODUCT_ID, EDGE_CLIENT_ID and EDGE_API_KEY in repository Actions secrets."
+            exit 1
+          }
+          pnpm exec wxt submit --edge-zip .output/edge-submission/extension.zip
+
+      - name: Report next steps
+        env:
+          RELEASE_ACTION: ${{ inputs.action }}
+        run: |
+          if [ "$RELEASE_ACTION" = "submit-update" ]; then
+            echo 'Update submitted for review. Check Partner Center for certification and store status.' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'Download sidebuddy-edge-submission. Upload the inner extension.zip to Partner Center. Host site/privacy.html publicly and complete the listing using store-listing.md and certification-notes.md.' >> "$GITHUB_STEP_SUMMARY"
+          fi

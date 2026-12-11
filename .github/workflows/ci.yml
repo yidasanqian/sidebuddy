@@ -37,8 +37,10 @@ jobs:
       - name: Unit and integration tests
         run: pnpm test
 
-      - name: Build
-        run: pnpm build
+      - name: Prepare Edge submission
+        run: pnpm release:edge
+        env:
+          WXT_UMAMI_WEBSITE_ID: ${{ vars.WXT_UMAMI_WEBSITE_ID }}
 
       - name: Upload extension artifact
         uses: actions/upload-artifact@v4
@@ -46,3 +48,11 @@ jobs:
           name: sidebuddy-chrome-mv3
           path: .output/chrome-mv3
           retention-days: 7
+
+      - name: Upload Edge submission materials
+        uses: actions/upload-artifact@v4
+        with:
+          name: sidebuddy-edge-submission
+          path: .output/edge-submission
+          retention-days: 7
+          if-no-files-found: error
