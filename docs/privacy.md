@@ -56,6 +56,7 @@ SideBuddy uses these statistics to measure the use and reliability of its chat f
 - **`sidePanel`**: opens the SideBuddy sidebar.
 - **`storage`**: stores settings, API keys and pending actions locally.
 - **`contextMenus`**: adds right-click actions for pages and selected text.
+- **`scripting`** and **`activeTab`**: restore the content UI in an already-open tab after a user invokes the extension following installation or reload.
 - **Content script access to websites**: used only to show the edge-docked side tab, selection toolbar and extract page content when requested.
 - **Optional host permissions for API endpoints**: requested when the user saves or tests a provider, so requests can be sent to that provider.
 - **Optional host permission for `https://gateway.umami.is/*`**: requested only when the user enables usage statistics, to send the described events to Umami Cloud.
@@ -80,5 +81,5 @@ Material changes to this policy will be documented in the repository before a st
 
 ## Contact
 
-Open an issue at <https://github.com/yidasanqian/sidebuddy/issues>.
+Contact the developer using the support contact supplied in the Microsoft Edge Add-ons listing. The developer's public profile is <https://github.com/yidasanqian>.
 

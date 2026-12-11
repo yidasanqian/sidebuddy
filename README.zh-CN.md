@@ -143,6 +143,8 @@ src/
 - Playwright 测试会启动本机 Edge、加载 unpacked 扩展，验证边栏、设置页、内容脚本、正文提取和 OpenAI Responses mock 流式回包。
 - 测试中的密钥固定为 `sk-test-*`，不会调用真实模型。
 
+Edge 商店上架、材料生成和 GitHub Actions 更新流程见 [docs/edge-release.md](docs/edge-release.md)。本地运行 `pnpm release:edge` 生成送审材料。
+
 ## 已知限制
 
 - 程序化打开、关闭边栏及打开/关闭事件需要 Chromium 142+。

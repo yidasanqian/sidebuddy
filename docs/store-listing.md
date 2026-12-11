@@ -40,11 +40,15 @@ Provide a bring-your-own-key AI chat assistant in the Microsoft Edge sidebar, wi
 - **sidePanel**: display the assistant in the Edge sidebar.
 - **storage**: save provider profiles, local preferences, API keys and pending actions.
 - **contextMenus**: provide right-click actions for pages and selected text.
+- **scripting**: restore the content UI in an already-open tab when the user opens the assistant after extension installation or reload.
+- **activeTab**: obtain temporary access to the current tab after the user invokes the extension, so the content UI can be restored.
 - **Host access / content scripts**: show the edge-docked side tab and selection toolbar, and extract page content only after a user action.
 - **Optional API host access**: connect to the model endpoint configured by the user.
 - **Optional `https://gateway.umami.is/*` access**: requested only when the user enables usage statistics.
 
 ## Data usage disclosure
+
+For a release with `telemetryConfigured: false` in `release.json`, usage statistics are unavailable: declare no developer analytics collection for that build. The analytics details below apply only to builds configured with a valid Website ID. In both cases, disclose the user-initiated transmission of messages and selected page context to the user's chosen model service.
 
 - API keys: stored locally; sent only to the configured model endpoint.
 - Page content and selected text: sent only to the configured model endpoint when the user sends a message with context enabled.
@@ -62,7 +66,7 @@ Screenshots in `docs/screenshots/`:
 - `options.png`
 - `selection.png`
 
-Before submission, capture a configured sidebar conversation and a page-summary flow at 1280×800 or 640×480. Host `docs/privacy.md` at a public HTTPS URL and replace the placeholder below.
+Screenshots are optional. Existing development screenshots do not match the store dimensions; capture new screenshots at 1280×800 or 640×480 if using them. Run `pnpm release:edge` to prepare the package, logo, static privacy page and reviewer notes. Host the generated `site/privacy.html` at a public HTTPS URL and replace the placeholder below.
 
 Privacy policy URL: `<HOSTED_PRIVACY_URL>`
 
@@ -70,7 +74,7 @@ Privacy policy URL: `<HOSTED_PRIVACY_URL>`
 
 - [ ] Public privacy policy URL
 - [ ] Final name and icon trademark check
-- [ ] At least one screenshot at the required size
+- [ ] Optional screenshots, if provided, are at the required size
 - [ ] Permission justifications copied into Partner Center
 - [ ] Remote-code declaration set to “No”
 - [ ] Umami Cloud Website ID configured for the release build, or statistics omitted entirely
